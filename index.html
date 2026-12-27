@@ -38,6 +38,9 @@
     h1 span { display: block; }
     .stitch { display: block; overflow: visible; width: min(100%, 560px); margin: 32px 0 24px; }
     p { margin: 0; font-size: clamp(1.1rem, 2.5vw, 1.4rem); line-height: 1.5; }
+    a { color: inherit; font-size: 1.35em; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+    a:hover { text-decoration-style: dashed; }
+    a:focus-visible { outline: 3px solid var(--thread); outline-offset: 6px; border-radius: 4px; }
   </style>
 </head>
 <body>
@@ -46,7 +49,7 @@
     <svg class="stitch" viewBox="0 0 560 40" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="14 11" aria-hidden="true">
       <path d="M4 20 C 50 -8, 90 -8, 140 20 S 230 48, 280 20 S 370 -8, 420 20 S 510 48, 556 20"/>
     </svg>
-    <p>Embroidery generator coming soon.</p>
+    <p><a href="embroidery/">Embroidery generator</a><br>Turn a picture into a stitch file for a Brother machine.</p>
   </main>
 </body>
 </html>
