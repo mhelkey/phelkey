@@ -25,6 +25,18 @@ pub fn neighbors(i: usize, width: usize, len: usize) -> impl Iterator<Item = usi
     .flatten()
 }
 
+/// Like `neighbors`, plus the four that touch at a corner.
+pub fn all_neighbors(i: usize, width: usize, len: usize) -> impl Iterator<Item = usize> {
+    let (x, y) = ((i % width) as isize, (i / width) as isize);
+    let height = (len / width) as isize;
+    (-1..=1)
+        .flat_map(|down| (-1..=1).map(move |right| (right, down)))
+        .filter(|&step| step != (0, 0))
+        .map(move |(right, down)| (x + right, y + down))
+        .filter(move |&(x, y)| x >= 0 && y >= 0 && x < width as isize && y < height)
+        .map(move |(x, y)| y as usize * width + x as usize)
+}
+
 /// Touching pixels that share a label.
 pub struct Patch {
     pub label: i8,
@@ -133,6 +145,13 @@ impl Region {
             clearance: OnceCell::new(),
             detours: Cell::new(0),
         }
+    }
+
+    /// A new shape made of some of this one's pixels.
+    pub fn part(&self, pixels: &[usize]) -> Region {
+        let mut part = Region::new(pixels, self.width);
+        part.origin = part.origin + self.origin;
+        part
     }
 
     /// The same frame with different pixels filled in.

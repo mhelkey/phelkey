@@ -1,5 +1,6 @@
 //! Turns a picture of flat colors into stitches, one color at a time.
 
+use std::collections::HashMap;
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 
 use serde::{Deserialize, Serialize};
@@ -9,7 +10,7 @@ use crate::fill::{self, Entry, Rows, Texture};
 use crate::geometry::{loop_from_nearest, loop_normals, point, resample_loop, simplify, Point};
 use crate::needle::{Needle, Stitch};
 use crate::raster::{patches, Region, PIXEL};
-use crate::satin::SatinPlan;
+use crate::satin::{split_solid_spots, SatinPlan};
 use crate::travel::route;
 
 const FILL_STITCH: f64 = 34.0;
@@ -184,9 +185,15 @@ fn jobs(
     patches(picture.labels, picture.width, |label| label == color.id)
         .into_iter()
         .filter(|patch| patch.pixels.len() >= smallest)
-        .map(|patch| {
-            let mut region = Region::new(&patch.pixels, picture.width);
+        .flat_map(|patch| {
             let pixel = patch.pixels[0];
+            let region = Region::new(&patch.pixels, picture.width);
+            let is_cut = cuts.is_some_and(|cuts| cuts.map[pixel] > 0);
+            let is_auto = first_set([picture.stitch_types[pixel], color.stitch]) == 0;
+            let parts = if is_auto && !is_cut { split_solid_spots(&region) } else { None };
+            parts.unwrap_or_else(|| vec![region]).into_iter().map(move |region| (pixel, region))
+        })
+        .map(|(pixel, mut region)| {
             let mut stitch =
                 StitchType::from_code(first_set([picture.stitch_types[pixel], color.stitch]));
 
@@ -262,21 +269,28 @@ fn sew_job(needle: &mut Needle, job: &Job, settings: &Settings, texture: Texture
 
 fn sew_satin(needle: &mut Needle, job: &Job, plan: SatinPlan) {
     let region = &job.region;
-    let mut entry = Entry::Jump;
+    // Fill each bare spot when passing by. Doing them all first would mean running
+    // up and down the same thin lines many times.
+    let mut waiting: HashMap<usize, Vec<(Region, Rows)>> = HashMap::new();
     for spot in plan.bare_spots(region) {
         let rows = Rows::new(&spot, job.angle, job.spacing, 0.0);
-        if rows.is_empty() {
-            continue;
+        if !rows.is_empty() {
+            let junction = plan.nearest_junction(rows.first_corner());
+            waiting.entry(junction).or_default().push((spot, rows));
         }
-        if entry == Entry::Travel {
+    }
+    let fill_spots = |needle: &mut Needle, junction: usize| {
+        let Some(spots) = waiting.remove(&junction) else { return };
+        let junction = needle.position();
+        for (spot, rows) in spots {
             // get there inside the whole shape: the spots themselves don't touch
             let way = route(region, needle.position(), rows.first_corner());
             needle.run_along(&way, 25.0);
+            fill::sew(needle, &spot, rows, FILL_STITCH, Texture::Brick, Entry::Travel);
         }
-        fill::sew(needle, &spot, rows, FILL_STITCH, Texture::Brick, entry);
-        entry = Entry::Travel;
-    }
-    plan.sew(needle, region, |needle, to| fill::enter(needle, region, to, entry));
+        needle.run_along(&route(region, needle.position(), junction), 25.0);
+    };
+    plan.sew(needle, region, |needle, to| fill::enter(needle, region, to, Entry::Jump), fill_spots);
 }
 
 fn sew_fill(needle: &mut Needle, job: &Job, settings: &Settings, texture: Texture) {
@@ -402,6 +416,28 @@ pub mod tests {
                 assert!(length <= 80.0, "{length}");
             }
         }
+    }
+
+    #[test]
+    fn lines_around_a_solid_spot_are_satin() {
+        // a 12 mm spot with a cross of 1 mm lines through it, 60 mm long
+        let labels: Vec<i8> = (0..320 * 320)
+            .map(|i| {
+                let (x, y) = (f64::from(i % 320) - 160.0, f64::from(i / 320) - 160.0);
+                let on_line = x.abs().min(y.abs()) < 2.5 && x.abs().max(y.abs()) < 150.0;
+                if on_line || x.hypot(y) < 20.0 {
+                    0
+                } else {
+                    -1
+                }
+            })
+            .collect();
+        let blocks = sew(&labels, 320, &settings(1));
+        // out on the line, satin goes from side to side
+        let on_right_arm: Vec<&Stitch> =
+            blocks[0].stitches.iter().filter(|s| (420..600).contains(&s.x)).collect();
+        let sides = |s: &&&Stitch| (s.y - 320).abs() >= 5;
+        assert!(on_right_arm.iter().filter(sides).count() * 2 > on_right_arm.len());
     }
 
     #[test]

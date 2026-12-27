@@ -1,10 +1,10 @@
 //! Reduces a picture to a few flat thread colors.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
-use crate::raster::{neighbors, patches, BARE, PIXEL};
+use crate::raster::{all_neighbors, neighbors, patches, BARE, PIXEL};
 use crate::threads::{color_gap, nearest, perceptual, Rgb, Thread};
 
 #[derive(Debug, Serialize)]
@@ -42,13 +42,24 @@ pub fn quantize(
     if shades.is_empty() {
         return FlatPicture { labels: vec![BARE; width * height], colors: Vec::new() };
     }
-    let clusters = cluster(&mut shades, width * height, color_count);
+    let centers = cluster(&mut shades, width * height, color_count);
+    let clusters = centers.len();
 
     let labels: Vec<i8> =
         shade_at.iter().map(|s| s.map_or(BARE, |s| shades[s].cluster as i8)).collect();
-    let mut labels = remove_slivers(labels, width, height);
-    if remove_background {
-        clear_background(&mut labels, width, height);
+    let background = find_background(&labels, width, height);
+    let paper = match background {
+        BARE => main_fill(&labels, width, clusters),
+        color => color,
+    };
+    let labels = match color_count {
+        Some(_) => labels,
+        None => merge_blurry_colors(labels, width, paper, &centers),
+    };
+    let mut labels = remove_slivers(labels, width, height, paper, &centers);
+    if remove_background && background != BARE {
+        clear_background(&mut labels, width, height, background);
+        clear_paper_inside_drawing(&mut labels, width, background);
     }
 
     let order = sewing_order(&labels, width, clusters);
@@ -112,8 +123,8 @@ fn group_shades(pixels: &[u8]) -> (Vec<Shade>, Vec<Option<usize>>) {
     (shades, shade_at)
 }
 
-/// Sort the shades into clusters (k-means) and return how many there are.
-fn cluster(shades: &mut [Shade], pixel_count: usize, color_count: Option<usize>) -> usize {
+/// Sort the shades into clusters (k-means) and return the middle of each cluster.
+fn cluster(shades: &mut [Shade], pixel_count: usize, color_count: Option<usize>) -> Vec<[f64; 3]> {
     const MOST_AUTOMATIC: usize = 9;
     const ROUNDS: usize = 14;
     // when choosing the number of colors ourselves, only add ones that clearly differ
@@ -166,14 +177,23 @@ fn cluster(shades: &mut [Shade], pixel_count: usize, color_count: Option<usize>)
             }
         }
     }
-    centers.len()
+    centers
 }
 
-/// Drop anything thinner than about 0.6 mm or smaller than 1.2 mm², which can't be
-/// sewn, and let the neighbours grow into the hole.
-fn remove_slivers(labels: Vec<i8>, width: usize, height: usize) -> Vec<i8> {
-    const EMPTY: i8 = -2;
-    const SMALLEST: usize = 30;
+/// Marks a pixel that has no color yet.
+const EMPTY: i8 = -2;
+/// Smaller patches (1.2 mm²) can't be sewn.
+const SMALLEST: usize = 30;
+
+/// Drop specks and the blurry edges between colors, and let the neighbours grow into
+/// the hole. Drawn lines stay, and get thick enough to sew.
+fn remove_slivers(
+    labels: Vec<i8>,
+    width: usize,
+    height: usize,
+    paper: i8,
+    centers: &[[f64; 3]],
+) -> Vec<i8> {
     let block = |i: usize| {
         [
             i - width - 1,
@@ -201,6 +221,7 @@ fn remove_slivers(labels: Vec<i8>, width: usize, height: usize) -> Vec<i8> {
             patch.pixels.iter().for_each(|&i| kept[i] = EMPTY);
         }
     }
+    keep_lines(&mut kept, &labels, width, paper, centers);
 
     let mut edge: Vec<usize> = (0..kept.len()).filter(|&i| kept[i] != EMPTY).collect();
     if edge.is_empty() {
@@ -221,23 +242,234 @@ fn remove_slivers(labels: Vec<i8>, width: usize, height: usize) -> Vec<i8> {
     kept
 }
 
-/// Clear the color that covers most of the picture's border, starting from the border.
-fn clear_background(labels: &mut [i8], width: usize, height: usize) {
-    const LEAST_SHARE: f64 = 0.4;
-    let top_and_bottom = (0..width).flat_map(|x| [x, (height - 1) * width + x]);
-    let sides = (0..height).flat_map(|y| [y * width, y * width + width - 1]);
-    let border: Vec<usize> = top_and_bottom.chain(sides).collect();
+/// Pictures with soft edges have in-between colors that only show up right next to the
+/// real color. They don't need a thread of their own.
+fn merge_blurry_colors(labels: Vec<i8>, width: usize, paper: i8, centers: &[[f64; 3]]) -> Vec<i8> {
+    /// This share of the color has to touch the real one.
+    const MOSTLY: f64 = 0.7;
+    if paper == BARE {
+        return labels;
+    }
+    let colors = 0..centers.len() as i8;
+    let mut becomes: Vec<i8> = colors.clone().collect();
+    // for each pair of colors, how many pixels of the first touch the second
+    let mut touching = vec![vec![0usize; centers.len()]; centers.len()];
+    let mut counts = vec![0usize; centers.len()];
+    for i in (0..labels.len()).filter(|&i| labels[i] >= 0) {
+        let mut beside = vec![false; centers.len()];
+        all_neighbors(i, width, labels.len())
+            .filter(|&j| labels[j] >= 0)
+            .for_each(|j| beside[labels[j] as usize] = true);
+        let color = labels[i] as usize;
+        counts[color] += 1;
+        (0..centers.len()).filter(|&c| beside[c]).for_each(|c| touching[color][c] += 1);
+    }
+    let from_paper = |c: i8| color_gap(centers[c as usize], centers[paper as usize]);
+    for color in colors.clone().filter(|&c| c != paper) {
+        let is_real = |ink: &i8| {
+            let touches = touching[color as usize][*ink as usize] as f64;
+            ![color, paper].contains(ink)
+                && is_blend(color, paper, *ink, centers)
+                && touches > counts[color as usize] as f64 * MOSTLY
+        };
+        let ink =
+            colors.clone().filter(is_real).max_by(|&a, &b| from_paper(a).total_cmp(&from_paper(b)));
+        if let Some(ink) = ink {
+            // the paler half of the edge goes to the paper (gaps are squared distances)
+            let is_pale = from_paper(color) < 0.4 * 0.4 * from_paper(ink);
+            becomes[color as usize] = if is_pale { paper } else { ink };
+        }
+    }
+    // a color may have joined one that is blurry itself
+    let settle = |mut color: i8| {
+        while becomes[color as usize] != color {
+            color = becomes[color as usize];
+        }
+        color
+    };
+    labels.into_iter().map(|label| if label < 0 { label } else { settle(label) }).collect()
+}
 
+/// Where a thin line looks faded, because it falls between two pixels, give it the
+/// color of the rest of the line.
+fn join_faded_lines(
+    labels: &[i8],
+    kept: &[i8],
+    width: usize,
+    paper: i8,
+    centers: &[[f64; 3]],
+) -> Vec<i8> {
+    let mut joined = labels.to_vec();
+    if paper == BARE {
+        return joined;
+    }
+    let (columns, rows) = (width as isize, (labels.len() / width) as isize);
+    // paper on both sides, so this isn't the edge of something bigger
+    let is_on_line = |i: usize| {
+        let (x, y) = ((i % width) as isize, (i / width) as isize);
+        let is_paper = |right: isize, down: isize| {
+            (1..=2).any(|step| {
+                let (x, y) = (x + right * step, y + down * step);
+                (0..columns).contains(&x)
+                    && (0..rows).contains(&y)
+                    && labels[(y * columns + x) as usize] == paper
+            })
+        };
+        [(1, 0), (0, 1), (1, 1), (1, -1)].iter().any(|&(x, y)| is_paper(x, y) && is_paper(-x, -y))
+    };
+    let mut open: Vec<usize> =
+        (0..labels.len()).filter(|&i| labels[i] >= 0 && labels[i] != paper).collect();
+    while let Some(i) = open.pop() {
+        let ink = joined[i];
+        for j in all_neighbors(i, width, labels.len()) {
+            let faded = joined[j];
+            if faded < 0 || faded == paper || faded == ink || kept[j] != EMPTY {
+                continue;
+            }
+            if is_blend(faded, paper, ink, centers) && is_on_line(j) {
+                joined[j] = ink;
+                open.push(j);
+            }
+        }
+    }
+    joined
+}
+
+/// Put back the drawn lines among the pixels that are still empty.
+fn keep_lines(kept: &mut [i8], labels: &[i8], width: usize, paper: i8, centers: &[[f64; 3]]) {
+    /// 3 mm. Shorter pieces are specks.
+    const SHORTEST: usize = 15;
+    /// 1 mm. Pieces that continue something thicker, such as the tip of a leaf, can be shorter.
+    const SHORTEST_TIP: usize = 5;
+    let labels = &join_faded_lines(labels, kept, width, paper, centers);
+
+    let mut thick_part = vec![None; kept.len()];
+    for (id, patch) in patches(kept, width, |label| label != EMPTY).iter().enumerate() {
+        patch.pixels.iter().for_each(|&i| thick_part[i] = Some(id));
+    }
+
+    let mut lines = Vec::new();
+    let mut seen: Vec<bool> = kept.iter().map(|&label| label != EMPTY).collect();
+    for start in 0..labels.len() {
+        if seen[start] {
+            continue;
+        }
+        let label = labels[start];
+        seen[start] = true;
+        let mut pixels = vec![start];
+        let mut beside: HashMap<i8, usize> = HashMap::new();
+        let mut continues = HashSet::new();
+        let mut next = 0;
+        while next < pixels.len() {
+            // corners count as touching, or slanted lines would fall apart
+            for j in all_neighbors(pixels[next], width, labels.len()) {
+                if labels[j] != label {
+                    *beside.entry(labels[j]).or_default() += 1;
+                } else if let Some(part) = thick_part[j].filter(|_| kept[j] == label) {
+                    continues.insert(part);
+                } else if !seen[j] {
+                    seen[j] = true;
+                    pixels.push(j);
+                }
+            }
+            next += 1;
+        }
+        // gaps between lines are not lines themselves
+        if label == BARE || label == paper || is_blurry_edge(label, &beside, centers) {
+            continue;
+        }
+        let span = |values: &dyn Fn(usize) -> usize| {
+            let (low, high) = pixels
+                .iter()
+                .fold((usize::MAX, 0), |(low, high), &i| (low.min(values(i)), high.max(values(i))));
+            high - low
+        };
+        let shortest = match continues.len() {
+            0 => SHORTEST,
+            1 => SHORTEST_TIP,
+            _ => 0, // joins two parts of a line
+        };
+        if span(&|i| i % width).max(span(&|i| i / width)) >= shortest {
+            lines.push((label, pixels));
+        }
+    }
+
+    for (label, pixels) in lines {
+        for i in pixels {
+            // one pixel thicker, to the right and down
+            let right = usize::from(i % width + 1 < width);
+            for j in [i, i + right, i + width, i + width + right] {
+                if j < kept.len() && (j == i || kept[j] == EMPTY || kept[j] == paper) {
+                    kept[j] = label;
+                }
+            }
+        }
+    }
+}
+
+/// Where two colors meet, pictures have a thin strip of in-between colors.
+fn is_blurry_edge(label: i8, beside: &HashMap<i8, usize>, centers: &[[f64; 3]]) -> bool {
+    /// Each side needs this share of the other's length.
+    const LEAST_SHARE: f64 = 0.2;
+    let mut sides: Vec<(usize, i8)> =
+        beside.iter().filter(|(&l, _)| l != BARE).map(|(&l, &count)| (count, l)).collect();
+    sides.sort_unstable();
+    let [.., (fewer, a), (more, b)] = sides[..] else { return false };
+    if (fewer as f64) < more as f64 * LEAST_SHARE {
+        return false;
+    }
+    is_blend(label, a, b, centers)
+}
+
+/// Is this color about what you get by mixing the two others?
+fn is_blend(label: i8, a: i8, b: i8, centers: &[[f64; 3]]) -> bool {
+    /// How far off the straight blend a color may be, as a share of the distance.
+    const LOOSENESS: f64 = 0.35;
+    let [color, a, b] = [label, a, b].map(|l| centers[l as usize]);
+    let minus = |p: [f64; 3], q: [f64; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+    let dot = |p: [f64; 3], q: [f64; 3]| p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    let (across, along) = (minus(b, a), minus(color, a));
+    let length = dot(across, across);
+    let share = dot(along, across) / length;
+    let off = dot(along, along) - share * share * length;
+    (0.0..=1.0).contains(&share) && off < LOOSENESS * LOOSENESS * length
+}
+
+/// On a clear background, the commonest color takes the place of the paper: thin strips
+/// of it are gaps between other shapes. Unless it is line work itself.
+fn main_fill(labels: &[i8], width: usize, clusters: usize) -> i8 {
+    let mut counts = vec![0usize; clusters];
+    labels.iter().filter(|&&l| l >= 0).for_each(|&l| counts[l as usize] += 1);
+    let commonest = (0..clusters).max_by_key(|&c| counts[c]).map_or(BARE, |c| c as i8);
+    if average_width(labels, width, commonest) < THIN {
+        BARE
+    } else {
+        commonest
+    }
+}
+
+/// The color that covers most of the picture's border, or `BARE` if there is none.
+fn find_background(labels: &[i8], width: usize, height: usize) -> i8 {
+    const LEAST_SHARE: f64 = 0.4;
     let mut counts: HashMap<i8, usize> = HashMap::new();
-    for &i in &border {
+    for i in border_pixels(width, height) {
         *counts.entry(labels[i]).or_default() += 1;
     }
+    let least = border_pixels(width, height).count() as f64 * LEAST_SHARE;
     let commonest = counts.into_iter().max_by_key(|&(label, count)| (count, -label));
-    let Some((background, count)) = commonest else { return };
-    if background == BARE || (count as f64) <= border.len() as f64 * LEAST_SHARE {
-        return;
-    }
-    let mut open: Vec<usize> = border.into_iter().filter(|&i| labels[i] == background).collect();
+    commonest.filter(|&(_, count)| count as f64 > least).map_or(BARE, |(label, _)| label)
+}
+
+fn border_pixels(width: usize, height: usize) -> impl Iterator<Item = usize> {
+    let top_and_bottom = (0..width).flat_map(move |x| [x, (height - 1) * width + x]);
+    let sides = (0..height).flat_map(move |y| [y * width, y * width + width - 1]);
+    top_and_bottom.chain(sides)
+}
+
+/// Clear the background, starting from the border, so the same color inside the design stays.
+fn clear_background(labels: &mut [i8], width: usize, height: usize, background: i8) {
+    let mut open: Vec<usize> =
+        border_pixels(width, height).filter(|&i| labels[i] == background).collect();
     open.iter().for_each(|&i| labels[i] = BARE);
     while let Some(i) = open.pop() {
         for j in neighbors(i, width, labels.len()) {
@@ -249,21 +481,35 @@ fn clear_background(labels: &mut [i8], width: usize, height: usize) {
     }
 }
 
+/// In a drawing made only of thin lines, leave out the paper inside closed shapes too.
+fn clear_paper_inside_drawing(labels: &mut [i8], width: usize, paper: i8) {
+    let inks: HashSet<i8> = labels.iter().copied().filter(|&l| l >= 0 && l != paper).collect();
+    if !inks.is_empty() && inks.iter().all(|&ink| average_width(labels, width, ink) < THIN) {
+        labels.iter_mut().filter(|label| **label == paper).for_each(|label| *label = BARE);
+    }
+}
+
+/// Colors thinner than this on average (3 mm) are line work.
+const THIN: f64 = 30.0;
+
+/// About how wide the shapes of one color are, in stitch units.
+fn average_width(labels: &[i8], width: usize, color: i8) -> f64 {
+    let (mut area, mut perimeter) = (0, 0);
+    for i in (0..labels.len()).filter(|&i| labels[i] == color) {
+        area += 1;
+        perimeter += 4 - neighbors(i, width, labels.len()).filter(|&j| labels[j] == color).count();
+    }
+    2.0 * f64::from(area) / perimeter as f64 * 1.27 * PIXEL
+}
+
 /// Big areas first. Thin line work goes last, so it covers the joins.
 fn sewing_order(labels: &[i8], width: usize, clusters: usize) -> Vec<usize> {
-    const SMALLEST: usize = 30;
-    const THIN: f64 = 30.0; // 3 mm
     let mut area = vec![0usize; clusters];
-    let mut perimeter = vec![0usize; clusters];
-    for (i, &label) in labels.iter().enumerate().filter(|(_, &label)| label >= 0) {
-        let color = label as usize;
-        area[color] += 1;
-        let same = neighbors(i, width, labels.len()).filter(|&j| labels[j] == label).count();
-        perimeter[color] += 4 - same;
-    }
-    let is_thin = |c: usize| 2.0 * area[c] as f64 / perimeter[c] as f64 * 1.27 * PIXEL < THIN;
+    labels.iter().filter(|&&l| l >= 0).for_each(|&l| area[l as usize] += 1);
     let mut order: Vec<usize> = (0..clusters).filter(|&c| area[c] > SMALLEST).collect();
-    order.sort_by_key(|&c| (is_thin(c), std::cmp::Reverse(area[c])));
+    order.sort_by_cached_key(|&c| {
+        (average_width(labels, width, c as i8) < THIN, std::cmp::Reverse(area[c]))
+    });
     order
 }
 
@@ -293,6 +539,63 @@ mod tests {
         assert_eq!(names, ["Red", "Black"]);
         assert_eq!(flat.labels[0], BARE);
         assert_eq!(flat.labels[30 * width + 30], 0);
+    }
+
+    /// Blurry lines, like in a real picture: `shade` gives 0 (paper) to 1 (ink).
+    fn drawing(size: usize, shade: impl Fn(f64, f64) -> f64, ink: [f64; 3]) -> Vec<u8> {
+        (0..size * size)
+            .flat_map(|i| {
+                let amount = shade((i % size) as f64, (i / size) as f64).clamp(0.0, 1.0);
+                let [r, g, b] = ink.map(|v| (255.0 + (v - 255.0) * amount) as u8);
+                [r, g, b, 255]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn keeps_thin_lines_whole() {
+        let size = 150;
+        for thickness in [1.5, 2.0, 2.5] {
+            let ring = |x: f64, y: f64| {
+                let off = ((x - 75.0).hypot(y - 75.0) - 50.0).abs();
+                thickness / 2.0 + 0.5 - off
+            };
+            let pixels = drawing(size, ring, [44.0; 3]);
+            let flat = quantize(&pixels, size, size, None, true);
+            assert_eq!(flat.colors.len(), 1, "{thickness}"); // no paper inside the ring
+            let parts = patches(&flat.labels, size, |label| label != BARE);
+            assert_eq!(parts.len(), 1, "{thickness}");
+            assert!(parts[0].pixels.len() > 600, "{thickness}");
+        }
+    }
+
+    #[test]
+    fn keeps_fills_inside_outlines_on_a_clear_background() {
+        // a gray disc with a 2 mm teal outline, like a logo with its background cut out
+        let size = 150;
+        let pixels: Vec<u8> = (0..size * size)
+            .flat_map(|i| {
+                let from_middle = ((i % size) as f64 - 75.0).hypot((i / size) as f64 - 75.0);
+                match from_middle {
+                    r if r < 50.0 => [130, 160, 175, 255],
+                    r if r < 60.0 => [15, 75, 80, 255],
+                    _ => [0; 4],
+                }
+            })
+            .collect();
+        let flat = quantize(&pixels, size, size, None, true);
+        assert_eq!(flat.colors.len(), 2);
+        assert_ne!(flat.labels[75 * size + 75], BARE);
+    }
+
+    #[test]
+    fn blurry_edges_are_not_lines() {
+        let size = 150;
+        let disc = |x: f64, y: f64| (50.0 - (x - 75.0).hypot(y - 75.0)) / 3.0;
+        let pixels = drawing(size, disc, [216.0, 35.0, 47.0]);
+        let flat = quantize(&pixels, size, size, Some(4), true);
+        let sewn: HashSet<i8> = flat.labels.iter().copied().filter(|&l| l >= 0).collect();
+        assert_eq!(sewn.len(), 1);
     }
 
     #[test]

@@ -44,6 +44,69 @@ fn suits(region: &Region, depth: &[f64]) -> bool {
     width * PIXEL <= WIDEST && pixels / (width * width) >= 2.0
 }
 
+/// Drawings often have a few solid spots joined to long thin lines. Split those, so the
+/// spots can be filled and the lines sewn as satin. `None` if it isn't that kind of shape.
+pub fn split_solid_spots(region: &Region) -> Option<Vec<Region>> {
+    /// Half the width of the narrowest solid spot, in pixels (5 mm wide).
+    const RADIUS: f64 = 12.0;
+    /// On average. Wider shapes, such as the border of a logo, look best filled in one piece.
+    const WIDEST_LINES_MM: f64 = 2.0;
+    /// Lines have to make up this share of the shape.
+    const MOSTLY_LINES: f64 = 0.5;
+    const SMALLEST: usize = 30;
+    if region.stroke_mm > WIDEST_LINES_MM {
+        return None;
+    }
+    let depth = depth_map(region);
+    if suits(region, &depth) {
+        return None;
+    }
+    // everything a coin of that size can cover without leaving the shape is solid
+    let mut is_solid = vec![false; depth.len()];
+    let reach = RADIUS as usize;
+    for i in (0..depth.len()).filter(|&i| depth[i] > RADIUS) {
+        let (x, y) = (i % region.width, i / region.width);
+        for row in y.saturating_sub(reach)..=(y + reach).min(region.height - 1) {
+            for column in x.saturating_sub(reach)..=(x + reach).min(region.width - 1) {
+                let distance = (column.abs_diff(x) as f64).hypot(row.abs_diff(y) as f64);
+                let j = row * region.width + column;
+                is_solid[j] |= region.mask[j] && distance <= RADIUS;
+            }
+        }
+    }
+
+    let kinds: Vec<i8> = (0..depth.len())
+        .map(|i| match (region.mask[i], is_solid[i]) {
+            (false, _) => -1,
+            (true, solid) => i8::from(solid),
+        })
+        .collect();
+    let (mut solid, mut lines) = (Vec::new(), Vec::new());
+    for patch in patches(&kinds, region.width, |kind| kind >= 0) {
+        // little corners stay with the spot they belong to
+        let is_line = patch.label == 0 && patch.pixels.len() >= SMALLEST;
+        if is_line { &mut lines } else { &mut solid }.push(patch.pixels);
+    }
+    let count = |parts: &[Vec<usize>]| parts.iter().map(Vec::len).sum::<usize>() as f64;
+    if count(&lines) < MOSTLY_LINES * (count(&lines) + count(&solid)) {
+        return None;
+    }
+
+    let mut spots = vec![-1; depth.len()];
+    solid.iter().flatten().for_each(|&i| spots[i] = 0);
+    let spots = patches(&spots, region.width, |spot| spot == 0)
+        .into_iter()
+        .filter(|patch| patch.pixels.len() >= SMALLEST)
+        .map(|patch| region.part(&patch.pixels));
+    let lines = lines.into_iter().map(|pixels| {
+        // reach a little into the spot, so no gap opens between the two
+        let mask = tucked_under(region, pixels);
+        let pixels: Vec<usize> = (0..mask.len()).filter(|&i| mask[i]).collect();
+        region.part(&pixels)
+    });
+    Some(spots.chain(lines).collect())
+}
+
 impl SatinPlan {
     /// `forced` skips the check for wide or round shapes. `pull` is added on both sides.
     pub fn new(region: &Region, spacing: f64, pull: f64, forced: bool) -> Option<SatinPlan> {
@@ -187,20 +250,29 @@ impl SatinPlan {
             .collect()
     }
 
+    /// The junction or stroke end closest to a point.
+    pub fn nearest_junction(&self, p: Point) -> usize {
+        let distance = |j: usize| self.junctions[j].center.distance(p);
+        (0..self.junctions.len()).min_by(|&a, &b| distance(a).total_cmp(&distance(b))).unwrap_or(0)
+    }
+
     /// Sew every stroke: a running stitch out along the center, satin on the way back.
+    /// `prepare` sews whatever goes under the satin at a junction, when the needle first
+    /// gets there.
     pub fn sew(
         mut self,
         needle: &mut Needle,
         region: &Region,
         enter: impl FnOnce(&mut Needle, Point),
+        mut prepare: impl FnMut(&mut Needle, usize),
     ) {
         let Some(first) = self.nearest_unsewn(needle.position()) else { return };
         enter(needle, self.junctions[first].center);
-        self.sew_from(first, needle);
+        self.sew_from(first, needle, &mut prepare);
         while let Some(next) = self.nearest_unsewn(needle.position()) {
             let way = route(region, needle.position(), self.junctions[next].center);
             needle.run_along(&way, 25.0);
-            self.sew_from(next, needle);
+            self.sew_from(next, needle, &mut prepare);
         }
     }
 
@@ -215,9 +287,15 @@ impl SatinPlan {
 
     /// Everything beyond a stroke is sewn before the stroke itself, so its
     /// running stitch ends up hidden and the needle comes back to where it began.
-    fn sew_from(&mut self, junction: usize, needle: &mut Needle) {
+    fn sew_from(
+        &mut self,
+        junction: usize,
+        needle: &mut Needle,
+        prepare: &mut impl FnMut(&mut Needle, usize),
+    ) {
         const RUNNING_STITCH: f64 = 18.0;
         const LONGEST_SATIN: f64 = 75.0;
+        prepare(needle, junction);
         for s in self.junctions[junction].strokes.clone() {
             if self.strokes[s].sewn {
                 continue;
@@ -240,7 +318,7 @@ impl SatinPlan {
             needle.stitch(center_line[center_line.len() - 1]);
 
             let far_end = if forward { self.strokes[s].to } else { self.strokes[s].from };
-            self.sew_from(far_end, needle);
+            self.sew_from(far_end, needle, prepare);
 
             for (i, rung) in rungs.iter().rev().enumerate() {
                 let to = rung[i % 2];
