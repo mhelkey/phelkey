@@ -1,0 +1,22 @@
+Personal Use License
+
+Copyright (c) 2026 Matthew Helkey. All rights reserved.
+
+You may view, download, run and modify the contents of this repository for your
+own personal, non-commercial use, free of charge.
+
+Without written permission from the copyright holder, you may not:
+
+- use it, or any part of it, for commercial purposes
+- sell, sublicense, publish or redistribute it, modified or not
+
+Designs and files you make with these tools are yours. This license places no
+limits on them.
+
+This license does not cover third-party software, fonts or images, which stay
+under their own licenses. The photo editor shown at /editor/ is a fork of
+miniPaint (https://github.com/viliusle/miniPaint), which is under the MIT license.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
