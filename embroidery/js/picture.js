@@ -119,6 +119,15 @@ export async function flattenPicture() {
   };
 }
 
+/** A design without a picture, for lettering and painting. */
+export const blankDesign = () => ({
+  ...blankMaps(),
+  colors: [],
+  order: [],
+  preview: null,
+  hoops: [app.hoopsAcross, app.hoopsDown],
+});
+
 /** One entry per pixel. Zero means "same as the color". */
 export function blankMaps() {
   const size = app.width * app.height;

@@ -95,6 +95,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); }
 .stage header p { margin: 6px 0 0; }
 .home { color: inherit; display: inline-block; padding: 4px 0 8px; }
 
+.actions { display: flex; gap: 10px; }
+.actions button { border-color: #fff8; }
+
 .hoop { position: relative; display: grid; place-items: center; }
 #canvas {
   display: block;
@@ -106,6 +109,19 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); }
 }
 #canvas.zoomed { touch-action: none; cursor: grab; }
 #canvas.drawing { touch-action: none; cursor: crosshair; }
+#emptyHoop {
+  position: absolute;
+  width: min(260px, 70%);
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  color: #16213a;
+  pointer-events: none; /* the hoop underneath still works */
+}
+#emptyHoop strong { font-size: 20px; }
+#emptyHoop p { margin: 0; font-size: 14px; }
+#emptyHoop button { pointer-events: auto; }
+#emptyHoop button:not(.primary) { border-color: #16213a66; }
 #message { position: absolute; inset: auto 12px 18px; text-align: center; pointer-events: none; }
 #message:empty { display: none; }
 #message span {

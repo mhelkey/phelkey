@@ -1,15 +1,15 @@
 // Opening pictures, projects and PES files.
 
 import { $, make, say } from './dom.js';
-import { build, cancelBuild, requestBorderFit, showStitches, boundsOf } from './build.js';
+import { build, cancelBuild, cancelScheduledBuild, requestBorderFit, showStitches, boundsOf } from './build.js';
 import { resetZoom, stopPlaying, toggleLayer } from './canvas.js';
 import { readPes } from './engine.js';
-import { forgetHistory } from './history.js';
-import { measurePicture } from './picture.js';
-import { setTool } from './pointer.js';
-import { openProject } from './project.js';
-import { applyHoopLayout, pictureLimits } from './settings.js';
-import { app, HOOP, newColor, UNITS_PER_PIXEL } from './state.js';
+import { forgetHistory, rememberChange } from './history.js';
+import { blankDesign, drawSample, measurePicture } from './picture.js';
+import { isDragging, setTool } from './pointer.js';
+import { forgetSavedProject, openProject } from './project.js';
+import { applyHoopLayout, resetSettings, usePictureWidthLimit } from './settings.js';
+import { app, HOOP, newColor, resetSpecialColors, UNITS_PER_PIXEL } from './state.js';
 
 export async function openFile(file) {
   if (!file) return;
@@ -45,9 +45,42 @@ export async function openFile(file) {
 
   $('autoColors').checked = true;
   $('moveX').value = $('moveY').value = 0;
-  $('pictureWidth').max = $('pictureWidth').value = pictureLimits().widest;
+  usePictureWidthLimit();
   setTool('select');
   requestBorderFit();
+  build(true);
+}
+
+/** Start over with an empty hoop and default settings. */
+export function emptyHoop() {
+  app.name = 'design';
+  app.picture = null;
+  app.selection = null;
+  app.openColor = null;
+  $('note').textContent = '';
+  requestBorderFit(false);
+  cancelScheduledBuild();
+  resetSpecialColors();
+  resetZoom();
+  resetSettings();
+  app.design = blankDesign();
+  toggleLayer('original', false);
+  toggleLayer('density', false);
+  setTool('select');
+  build();
+}
+
+function clear() {
+  if (isDragging() || app.viewing) return;
+  rememberChange(); // so Undo brings everything back
+  forgetSavedProject();
+  emptyHoop();
+}
+
+function openSample() {
+  app.name = 'sample';
+  app.picture = measurePicture(drawSample());
+  $('note').textContent = 'Sample design. Open, drop or paste (Ctrl+V) your own image to replace it.';
   build(true);
 }
 
@@ -106,7 +139,7 @@ function closePes() {
 export function showMode() {
   const { viewing } = app;
   if (viewing) setTool('select');
-  for (const id of ['tools', 'settings', 'export', 'selection', 'original', 'undo', 'redo']) {
+  for (const id of ['tools', 'settings', 'export', 'selection', 'original', 'undo', 'redo', 'clear']) {
     $(id).hidden = viewing;
   }
   $('back').hidden = !viewing;
@@ -125,6 +158,9 @@ function onPaste(event) {
 export function setUpFiles() {
   addEventListener('paste', onPaste);
   $('back').onclick = closePes;
+  $('clear').onclick = clear;
+  $('sample').onclick = openSample;
+  $('emptyOpen').onclick = () => $('openFile').click();
   for (const [id, open] of [['openFile', openFile], ['openPes', openPes]]) {
     $(id).onchange = ({ target }) => {
       open(target.files[0]);

@@ -9,12 +9,11 @@ import { setUpCanvas } from './canvas.js';
 import { setUpLegend } from './checks.js';
 import { setUpBrushColors } from './colors.js';
 import { setUpExport } from './export.js';
-import { openFile, setUpFiles } from './files.js';
+import { emptyHoop, openFile, setUpFiles } from './files.js';
 import { rememberChange, setUpHistory } from './history.js';
-import { drawSample, measurePicture } from './picture.js';
 import { setTool, setUpPointer } from './pointer.js';
 import { openProject, savedProject } from './project.js';
-import { applyFabric, applyHoopLayout, showFabricAdvice, updateLabels } from './settings.js';
+import { applyFabric, applyHoopLayout, showFabricAdvice } from './settings.js';
 import { app, border } from './state.js';
 
 /** Run `action` whenever one of the controls changes. */
@@ -107,9 +106,7 @@ async function openFirstDesign() {
       app.design = null;
     }
   }
-  app.picture = measurePicture(drawSample());
-  updateLabels();
-  build(true);
+  emptyHoop();
 }
 
 setUpSettings();

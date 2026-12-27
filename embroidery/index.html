@@ -19,11 +19,20 @@
         <h1>PNG to PES</h1>
         <p>Made for the Brother PE900 and its 5×7 inch hoop</p>
       </div>
-      <label class="file-button primary">Open image<input id="openFile" type="file" accept="image/*,.json,application/json"></label>
+      <div class="actions">
+        <button id="clear" title="Empty the hoop and reset all settings" disabled>Clear</button>
+        <label class="file-button primary">Open image<input id="openFile" type="file" accept="image/*,.json,application/json"></label>
+      </div>
     </header>
 
     <div class="hoop">
       <canvas id="canvas" role="img" aria-label="Simulated stitch-out in the hoop"></canvas>
+      <div id="emptyHoop" hidden>
+        <strong>Add a picture</strong>
+        <p>Open, drop or paste one (Ctrl+V). Or type some lettering, or paint your own shape.</p>
+        <button id="emptyOpen" class="primary">Open image</button>
+        <button id="sample">Try the sample</button>
+      </div>
       <div id="message" role="status"></div>
     </div>
 
@@ -70,7 +79,7 @@
       <label>Brush <span id="brushSizeValue"></span><input id="brushSize" type="range" min="10" max="120" value="30"></label>
     </div>
     <div id="selection"></div>
-    <p id="note">Sample design. Open, drop or paste (Ctrl+V) your own image to replace it.</p>
+    <p id="note"></p>
   </section>
 
   <section class="panel">

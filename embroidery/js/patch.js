@@ -57,7 +57,7 @@ export async function fitBorder({ center, halfSize, margin }) {
   if (scale <= 0) return;
 
   const { design } = app;
-  const preview = scale < 1 ? await scaleImage(design.preview, scale) : design.preview;
+  const preview = scale < 1 && design.preview ? await scaleImage(design.preview, scale) : design.preview;
   if (app.design !== design) return; // something else was opened in the meantime
 
   const [offsetX, offsetY] = pictureOffset();

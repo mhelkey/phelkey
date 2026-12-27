@@ -114,6 +114,11 @@ export function showChecks() {
   $('legendDensest').textContent = `Densest spot: ${densest}. Over ${TOO_DENSE} is too dense.`;
   $('legendThin').hidden = app.viewing;
 
+  if (!app.lines.length) {
+    $('checks').replaceChildren(make('li', { textContent: 'Nothing to check yet.' }));
+    return;
+  }
+
   const dense = layers.filter((value) => value > TOO_DENSE).length;
   if (dense) {
     bad(`${plural(dense, 'spot')} with more than ${TOO_DENSE} layers of thread, up to ${densest}. Risk of stiff fabric or broken needles. Turn on Density to find them.`);

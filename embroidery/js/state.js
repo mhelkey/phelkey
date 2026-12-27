@@ -13,8 +13,8 @@ export const CROSSES = 101;
 export const BORDER = 102;
 
 export const app = {
-  name: 'sample',
-  picture: null, // the opened image, see picture.js
+  name: 'design',
+  picture: null, // the opened image, see picture.js. Lettering and painting work without one
   design: null, // flat colors and shape settings, see build.js
   composed: null, // the design as sewn: moved into place, with lettering
   blocks: [], // stitches, one block per thread change
@@ -44,14 +44,16 @@ export const newColor = (rgb, thread) => ({
   name: thread.name,
 });
 
-export const lettering = {
+const defaultLettering = {
   ...defaultSettings,
   rgb: [22, 33, 58],
   thread: 21,
   name: 'Ultramarine',
   stitch: 2,
 };
-export const border = { ...defaultSettings, rgb: [0, 0, 0], thread: 20, name: 'Black' };
+const defaultBorder = { ...defaultSettings, rgb: [0, 0, 0], thread: 20, name: 'Black' };
+export const lettering = { ...defaultLettering };
+export const border = { ...defaultBorder };
 const crosses = { ...defaultSettings, rgb: [255, 120, 0], thread: 13, name: 'Alignment crosses' };
 
 export function colorOf(id) {
@@ -64,6 +66,14 @@ export function colorOf(id) {
 export const hexOf = (color) =>
   '#' + color.rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
 
+export function resetSpecialColors() {
+  Object.assign(lettering, defaultLettering);
+  Object.assign(border, defaultBorder);
+}
+
 export const copyColor = (color) => ({ ...color, rgb: [...color.rgb] });
+
+/** Nothing opened, typed or painted yet. */
+export const isEmpty = () => !app.picture && !app.design?.order.length;
 
 export const hoopCount = () => app.hoopsAcross * app.hoopsDown;

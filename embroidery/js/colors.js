@@ -201,20 +201,24 @@ function showBrushColors() {
 export const brushColor = () =>
   $('brushColor').value === NEW_COLOR ? null : Number($('brushColor').value);
 
-export function setUpBrushColors() {
+/** Add a color that isn't in the design yet, and pick it for painting. */
+export function addBrushColor() {
   const RED = 5;
+  rememberChange();
+  const { colors, order } = app.design;
+  const used = usedThreads();
+  const unused = threads.filter((thread) => !used.includes(thread.number));
+  const thread = unused.find((thread) => thread.number === RED) ?? unused[0];
+  const id = colors.length;
+  colors.push(newColor(thread.rgb, thread));
+  order.push(id);
+  showColors();
+  $('brushColor').value = id;
+  $('selection').textContent = `New color added: ${thread.name}. Change it in the sew order list.`;
+}
+
+export function setUpBrushColors() {
   $('brushColor').onchange = () => {
-    if (brushColor() !== null) return;
-    rememberChange();
-    const { colors, order } = app.design;
-    const used = usedThreads();
-    const unused = threads.filter((thread) => !used.includes(thread.number));
-    const thread = unused.find((thread) => thread.number === RED) ?? unused[0];
-    const id = colors.length;
-    colors.push(newColor(thread.rgb, thread));
-    order.push(id);
-    showColors();
-    $('brushColor').value = id;
-    $('selection').textContent = `New color added: ${thread.name}. Change it in the sew order list.`;
+    if (brushColor() === null) addBrushColor();
   };
 }

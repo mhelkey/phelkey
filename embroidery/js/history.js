@@ -14,6 +14,9 @@ let settled = null;
 export const settleSettings = () => (settled = readSettings());
 
 const snapshot = () => ({
+  name: app.name,
+  note: $('note').textContent,
+  picture: app.picture,
   settings: settled,
   lettering: copyColor(lettering),
   border: copyColor(border),
@@ -55,6 +58,9 @@ function step(from, to) {
   requestBorderFit(false);
   to.push(snapshot());
   const previous = from.pop();
+  app.name = previous.name;
+  $('note').textContent = previous.note;
+  app.picture = previous.picture;
   app.design = previous.design;
   Object.assign(lettering, previous.lettering);
   Object.assign(border, previous.border);

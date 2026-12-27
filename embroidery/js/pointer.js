@@ -1,13 +1,13 @@
 // Mouse and touch on the hoop: painting, erasing, moving, scrolling, zooming and selecting.
 
 import { $, numberOf } from './dom.js';
-import { build, isBuildScheduled } from './build.js';
+import { build, isBuildScheduled, showEmptyHoop } from './build.js';
 import {
   applyZoom, canvasPoint, canvasRatio, drawBrush, paint, showAllStitches, splitLayers,
   toggleLayer, view, workPoint, zoomTo,
 } from './canvas.js';
 import { readDensity } from './checks.js';
-import { brushColor } from './colors.js';
+import { addBrushColor, brushColor, pictureColors } from './colors.js';
 import { pictureOffset } from './compose.js';
 import { rememberChange } from './history.js';
 import { selectAt, showSelection } from './select.js';
@@ -64,6 +64,8 @@ export function setTool(tool) {
     toggleLayer('density', false);
     showAllStitches();
   }
+  if (tool === 'paint' && !pictureColors().length) addBrushColor();
+  showEmptyHoop();
   paint();
 }
 

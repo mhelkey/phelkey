@@ -7,7 +7,7 @@ import { showMode } from './files.js';
 import { forgetHistory } from './history.js';
 import { blankMaps, measurePicture } from './picture.js';
 import { readSettings, writeSettings } from './settings.js';
-import { app, border, lettering } from './state.js';
+import { app, border, isEmpty, lettering } from './state.js';
 
 const STORAGE_KEY = 'png2pes';
 const APP_ID = 'png-to-pes';
@@ -24,7 +24,7 @@ export function packProject() {
     settings: readSettings(),
     lettering,
     border,
-    picture: app.picture.canvas.toDataURL(),
+    picture: app.picture?.canvas.toDataURL() ?? null,
     design,
   });
 }
@@ -34,9 +34,13 @@ export async function openProject(text) {
   if (project.app !== APP_ID) throw new Error('not a project');
   if (!project.version) project = updateVersion1(project);
 
-  const image = make('img', { src: project.picture });
-  await image.decode();
-  app.picture = measurePicture(image);
+  if (project.picture) {
+    const image = make('img', { src: project.picture });
+    await image.decode();
+    app.picture = measurePicture(image);
+  } else {
+    app.picture = null;
+  }
   app.name = String(project.name);
   $('note').textContent = String(project.note);
   resetZoom();
@@ -57,6 +61,15 @@ export async function openProject(text) {
   await build();
 }
 
+/** Forget the saved design right away, so a quick reload doesn't bring it back. */
+export function forgetSavedProject() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // storage is turned off, so there is nothing to forget
+  }
+}
+
 let saveTimer;
 /** Keep the current design in the browser, for the next visit. */
 export function autosave() {
@@ -64,7 +77,8 @@ export function autosave() {
   saveTimer = setTimeout(() => {
     if (app.viewing || !app.design || app.busy) return;
     try {
-      localStorage.setItem(STORAGE_KEY, packProject());
+      if (isEmpty()) localStorage.removeItem(STORAGE_KEY);
+      else localStorage.setItem(STORAGE_KEY, packProject());
     } catch {
       // storage is full or turned off: the design just isn't kept
     }

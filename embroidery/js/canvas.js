@@ -252,6 +252,7 @@ original.onload = () => paint();
 
 function drawOriginal() {
   const { preview } = app.design;
+  if (!preview) return;
   if (original.src !== preview) {
     original.src = preview;
     return;

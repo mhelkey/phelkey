@@ -8,12 +8,12 @@ import { compose, hasLettering, loadFont } from './compose.js';
 import { cancelWork, digitize } from './engine.js';
 import { rememberChange, settleSettings } from './history.js';
 import { borderFits, borderJob, findBorder, fitBorder } from './patch.js';
-import { flattenPicture } from './picture.js';
+import { blankDesign, flattenPicture } from './picture.js';
 import { autosave } from './project.js';
 import { clearDrop } from './pointer.js';
 import { showSelection } from './select.js';
 import { pictureLimits, updateLabels } from './settings.js';
-import { app, colorOf, LETTERING } from './state.js';
+import { app, colorOf, isEmpty, LETTERING } from './state.js';
 
 /** Goes up with every build, so a slow one can tell that it is out of date. */
 let latestBuild = 0;
@@ -35,13 +35,14 @@ export async function build(repick = false) {
   app.busy = true;
 
   try {
-    if (repick || !app.design || app.design.hoops.join() !== `${app.hoopsAcross},${app.hoopsDown}`) {
+    const isRepick = repick && app.picture; // painting has no picture to start over from
+    if (isRepick || !app.design || app.design.hoops.join() !== `${app.hoopsAcross},${app.hoopsDown}`) {
       app.selection = null;
       app.openColor = null;
-      const design = await flattenPicture();
+      const design = app.picture ? await flattenPicture() : blankDesign();
       if (isOutdated()) return;
       app.design = design;
-      if ($('autoColors').checked) $('colorCount').value = Math.max(2, design.colors.length);
+      if (app.picture && $('autoColors').checked) $('colorCount').value = Math.max(2, design.colors.length);
     }
     updateLetteringInOrder();
     if (hasLettering()) {
@@ -155,7 +156,10 @@ export function showStitches(blocks, warning = '') {
     return width <= 1300 && height <= 1800;
   });
   $('save').disabled = !blocks.length || !fits || app.viewing;
-  if (!blocks.length) say('Nothing to stitch. Tick a color, or turn off Remove background.');
+  showEmptyHoop();
+  $('clear').disabled = $('project').disabled = isEmpty();
+  if (isEmpty()) say('');
+  else if (!blocks.length) say('Nothing to stitch. Tick a color, or turn off Remove background.');
   else if (fits || (app.borderTooBig && !app.viewing)) say(warning);
   else say('Too big for the 5×7 hoop.');
 
@@ -164,6 +168,11 @@ export function showStitches(blocks, warning = '') {
   showSelection();
   fitCanvas({ showAll: true });
   if (!app.viewing) autosave();
+}
+
+/** Invite the user to open something, as long as there is nothing in the hoop. */
+export function showEmptyHoop() {
+  $('emptyHoop').hidden = !isEmpty() || app.viewing || app.tool !== 'select';
 }
 
 function linesOf(blocks) {

@@ -6,7 +6,7 @@ import { paint, view, workPoint } from './canvas.js';
 import { DENSITIES, DIRECTIONS, pictureColors, STITCHES } from './colors.js';
 import { pictureOffset } from './compose.js';
 import { rememberChange } from './history.js';
-import { app, BARE, colorOf } from './state.js';
+import { app, BARE, colorOf, isEmpty } from './state.js';
 
 /** Select the shape under the pointer, or nothing. */
 export function selectAt(event) {
@@ -45,7 +45,7 @@ function shapeAt(start) {
 export function showSelection() {
   const panel = $('selection');
   panel.textContent = '';
-  if (app.viewing) return;
+  if (app.viewing || isEmpty()) return;
   if (!app.selection) {
     panel.textContent =
       view.zoom > 1

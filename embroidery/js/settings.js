@@ -55,6 +55,26 @@ export function writeSettings({ values, widestPicture }) {
   updateLabels();
 }
 
+/** Put every control back to how it is in the HTML. */
+export function resetSettings() {
+  for (const id of CONTROLS) {
+    const control = $(id);
+    if (control.type === 'checkbox') {
+      control.checked = control.defaultChecked;
+    } else if (control.type === 'select-one') {
+      const options = [...control.options];
+      control.value = (options.find((option) => option.defaultSelected) ?? options[0]).value;
+    }
+  }
+  applyHoopLayout(); // sets slider limits, so sliders go last
+  for (const id of CONTROLS) {
+    if ($(id).type === 'range' || $(id).type === 'text') $(id).value = $(id).defaultValue;
+  }
+  usePictureWidthLimit();
+  showFabricAdvice();
+  updateLabels();
+}
+
 export function applyHoopLayout(across = numberOf('hoopsAcross'), down = numberOf('hoopsDown')) {
   app.hoopsAcross = across;
   app.hoopsDown = down;
@@ -83,7 +103,8 @@ export const hasBorder = () => $('borderShape').value !== '' && border.on && hoo
 
 /** Shape of the picture and the largest width that fits the hoop, in mm. */
 export function pictureLimits() {
-  const { crop, full } = app.picture;
+  const square = { width: 1, height: 1 };
+  const { crop, full } = app.picture ?? { crop: square, full: square };
   const { width, height } = $('removeBackground').checked ? crop : full;
   const ratio = $('rotate').checked ? width / height : height / width;
   const borderSpace = hasBorder() ? 2 * (numberOf('borderGap') + numberOf('borderWidth')) : 0;
@@ -93,6 +114,13 @@ export function pictureLimits() {
     (app.height / PIXELS_PER_MM - space) / ratio,
   );
   return { ratio, widest: Math.max(20, Math.floor(widest)) };
+}
+
+/** Make the picture as large as it can be. */
+export function usePictureWidthLimit() {
+  const slider = $('pictureWidth');
+  slider.max = pictureLimits().widest; // first, or the old limit would cap the value
+  slider.value = slider.max;
 }
 
 export function applyFabric() {
