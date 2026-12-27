@@ -14,6 +14,7 @@
     header a:hover { text-decoration: underline; }
     #status { flex: 1; min-width: 0; text-align: right; font-size: 14px; }
     button { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 6px; background: #fff; color: #8a1a10; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+    #add { background: none; color: #fff; border: 1px solid #fff; }
     button:disabled { opacity: .6; cursor: default; }
     :focus-visible { outline: 3px solid #ffd9a0; outline-offset: 2px; }
     iframe { display: block; width: 100%; height: 100%; border: 0; }
@@ -23,6 +24,8 @@
   <header>
     <a href="../">← Home</a>
     <span id="status" role="status">Loading the editor…</span>
+    <input id="files" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
+    <button id="add" disabled>Add fonts</button>
     <button id="send" disabled>Send to embroidery</button>
   </header>
   <!-- The editor is https://github.com/mhelkey/miniPaint, a fork of miniPaint by ViliusL (MIT license) -->
@@ -35,11 +38,46 @@
 
     addEventListener('message', e => {
       if (e.origin !== APP || e.source !== frame.contentWindow || !e.data) return;
-      if (e.data.poppy === 'ready') { clearTimeout(slow); status.textContent = ''; send.disabled = false; frame.focus(); return; }
+      if (e.data.poppy === 'ready') { clearTimeout(slow); status.textContent = ''; send.disabled = add.disabled = false; frame.focus(); loadFonts(); return; }
+      if (e.data.poppy === 'font-added' || e.data.poppy === 'font-failed') { waiting.get(e.data.name)?.(e.data.poppy === 'font-added'); return; }
       if (!job || e.data.id !== job.id) return;
       if (e.data.poppy === 'picture') job.done(e.data.data);
       if (e.data.poppy === 'error') job.fail(new Error('export'));
     });
+
+    // your own fonts: saved in this browser only, and handed to the editor each time it opens
+    const add = document.getElementById('add'), files = document.getElementById('files'), waiting = new Map();
+    const fontStore = (mode, use) => new Promise((done, fail) => {
+      const q = indexedDB.open('poppy-fonts', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('fonts');
+      q.onerror = () => fail(q.error);
+      q.onsuccess = () => {
+        const t = q.result.transaction('fonts', mode), r = use(t.objectStore('fonts'));
+        t.oncomplete = () => { q.result.close(); done(r.result); };
+        t.onerror = () => fail(t.error);
+      };
+    });
+    const giveFont = font => new Promise(done => {
+      waiting.set(font.name, done);
+      setTimeout(done, 10000, false);
+      frame.contentWindow.postMessage({ poppy: 'font', name: font.name, data: font.data }, APP);
+    });
+    const loadFonts = async () => { try { for (const font of await fontStore('readonly', s => s.getAll())) await giveFont(font); } catch (e) {} };
+    add.onclick = () => files.click();
+    files.onchange = async () => {
+      const good = [], bad = [];
+      for (const file of files.files) {
+        const name = file.name.replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() || 'My font';
+        const font = { name, data: await file.arrayBuffer() };
+        try {
+          if (!await giveFont(font)) throw 0;
+          await fontStore('readwrite', s => s.put(font, name));
+          good.push(name);
+        } catch (e) { bad.push(file.name); }
+      }
+      files.value = '';
+      status.textContent = (good.length ? 'Added ' + good.join(', ') + '. Pick it from the Text tool’s font menu.' : '') + (bad.length ? ' Could not add ' + bad.join(', ') + '.' : '');
+    };
 
     const getPicture = () => new Promise((done, fail) => {
       job = { id: ++count, done, fail };
