@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photo editor | Poppy Helkey</title>
+  <meta name="description" content="A free photo editor with layers, masks and PSD support. No ads, and pictures stay on your computer.">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; background: #2b2d31; color: #fff; font: 16px/1.3 system-ui, sans-serif; }
+    header { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #b3261a; }
+    header a { color: #fff; font: 22px Georgia, "Times New Roman", serif; text-decoration: none; min-height: 40px; display: flex; align-items: center; }
+    header a:hover { text-decoration: underline; }
+    #status { flex: 1; min-width: 0; text-align: right; font-size: 14px; }
+    button { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 6px; background: #fff; color: #8a1a10; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    :focus-visible { outline: 3px solid #ffd9a0; outline-offset: 2px; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="../">← Home</a>
+    <span id="status" role="status">Loading the editor…</span>
+    <button id="send" disabled>Send to embroidery</button>
+  </header>
+  <!-- The editor is https://github.com/mhelkey/miniPaint, a fork of miniPaint by ViliusL (MIT license) -->
+  <iframe id="app" title="Photo editor" src="https://mhelkey.github.io/miniPaint/" allow="camera; clipboard-read; clipboard-write; fullscreen"></iframe>
+  <script>
+    const APP = 'https://mhelkey.github.io';
+    const frame = document.getElementById('app'), send = document.getElementById('send'), status = document.getElementById('status');
+    let job = null, count = 0;
+    const slow = setTimeout(() => { status.textContent = 'The editor is not loading. Try refreshing the page.'; }, 20000);
+
+    addEventListener('message', e => {
+      if (e.origin !== APP || e.source !== frame.contentWindow || !e.data) return;
+      if (e.data.poppy === 'ready') { clearTimeout(slow); status.textContent = ''; send.disabled = false; frame.focus(); return; }
+      if (!job || e.data.id !== job.id) return;
+      if (e.data.poppy === 'picture') job.done(e.data.data);
+      if (e.data.poppy === 'error') job.fail(new Error('export'));
+    });
+
+    const getPicture = () => new Promise((done, fail) => {
+      job = { id: ++count, done, fail };
+      setTimeout(() => fail(new Error('timeout')), 30000);
+      frame.contentWindow.postMessage({ poppy: 'export', id: job.id }, APP);
+    });
+    // kept in this browser only, for the embroidery page to pick up
+    const store = blob => new Promise((done, fail) => {
+      const q = indexedDB.open('poppy', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('send');
+      q.onerror = () => fail(q.error);
+      q.onsuccess = () => {
+        const t = q.result.transaction('send', 'readwrite');
+        t.objectStore('send').put(blob, 'picture');
+        t.oncomplete = () => { q.result.close(); done(); };
+        t.onerror = () => fail(t.error);
+      };
+    });
+
+    send.onclick = async () => {
+      const tab = window.open('', '_blank'); // opened now, so the browser doesn't block it later
+      send.disabled = true;
+      status.textContent = 'Sending…';
+      try {
+        await store(new Blob([await getPicture()], { type: 'image/png' }));
+        const url = new URL('../embroidery/#from-editor', location.href).href;
+        if (tab) { tab.location = url; status.textContent = 'Opened in a new tab.'; }
+        else status.textContent = 'Your browser blocked the new tab. Allow pop-ups for this site, then try again.';
+      } catch (e) {
+        if (tab) tab.close();
+        status.textContent = 'Could not send the picture. Try File > Save, then open it on the embroidery page.';
+      }
+      send.disabled = false;
+    };
+  </script>
+</body>
+</html>
