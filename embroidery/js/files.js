@@ -112,7 +112,18 @@ export function showMode() {
   $('back').hidden = !viewing;
 }
 
+/** Open a copied picture or file. Pasting text into the lettering box works as usual. */
+function onPaste(event) {
+  const file = event.clipboardData?.files[0];
+  if (!file) return;
+  event.preventDefault();
+  // browsers call every copied picture image.png
+  const isUnnamed = file.name === 'image.png';
+  openFile(isUnnamed ? new File([file], 'Pasted image.png', { type: file.type }) : file);
+}
+
 export function setUpFiles() {
+  addEventListener('paste', onPaste);
   $('back').onclick = closePes;
   for (const [id, open] of [['openFile', openFile], ['openPes', openPes]]) {
     $(id).onchange = ({ target }) => {
