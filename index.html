@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poppy Helkey</title>
+  <meta name="description" content="Poppy Helkey's website.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23b3261a'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23ffe3dc' stroke-width='3' stroke-dasharray='5 3'/></svg>">
+  <style>
+    :root { --cloth: #b3261a; --thread: #ffe3dc; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      padding: clamp(12px, 3vw, 28px);
+      display: grid;
+      background: var(--cloth);
+      color: var(--thread);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    /* Running stitch around the edge of the cloth */
+    main {
+      border: 3px dashed var(--thread);
+      border-radius: 18px;
+      padding: clamp(24px, 6vw, 72px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(3.5rem, 17vw, 12rem);
+      font-weight: 400;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+    }
+    h1 span { display: block; }
+    .stitch { display: block; overflow: visible; width: min(100%, 560px); margin: 32px 0 24px; }
+    p { margin: 0; font-size: clamp(1.1rem, 2.5vw, 1.4rem); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1><span>Poppy</span> <span>Helkey</span></h1>
+    <svg class="stitch" viewBox="0 0 560 40" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="14 11" aria-hidden="true">
+      <path d="M4 20 C 50 -8, 90 -8, 140 20 S 230 48, 280 20 S 370 -8, 420 20 S 510 48, 556 20"/>
+    </svg>
+    <p>Embroidery generator coming soon.</p>
+  </main>
+</body>
+</html>
