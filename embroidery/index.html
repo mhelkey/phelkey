@@ -35,11 +35,12 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 .panel{padding:22px 16px;display:grid;gap:26px;align-content:start}
 .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .nums b{display:block;font-size:22px;line-height:1.1}.nums div{font-size:13px;color:var(--soft)}.nums b{color:var(--ink)}
-@media(min-width:900px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.stage{min-height:100vh}.panel{padding:26px 28px}}
+/* side by side: picture and settings each scroll on their own */
+@media(min-width:700px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100vh;height:100dvh}.stage,.panel{position:relative;overflow-y:auto;overscroll-behavior:contain}.panel{padding:26px 28px}}
 </style>
 <main>
 <section class="stage">
-<header><h1>PNG to PES</h1><label class="file go">Open image<input id="file" type="file" accept="image/*,.json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></header>
+<header><div><h1>PNG to PES</h1><p style="margin:6px 0 0">For Brother machines with a 5×7 inch hoop</p></div><label class="file go">Open image<input id="file" type="file" accept="image/*,.json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></header>
 <div class="hoop"><canvas id="cv" role="img" aria-label="Simulated stitch-out in the hoop"></canvas><div id="msg" role="status"></div></div>
 <div class="bar"><button id="play">Play</button><input id="seek" type="range" min="0" max="1" value="1" aria-label="Stitch position"></div>
 <div class="bar" style="flex-wrap:wrap;margin-top:4px"><button id="orig" aria-pressed="false">Original</button><button id="jumps" aria-pressed="false">Jumps</button><button id="heat" aria-pressed="false">Density</button><button id="undo" disabled>Undo</button><button id="back" hidden>Back to my design</button></div>
@@ -50,6 +51,15 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 </section>
 <section class="panel">
 <div class="nums"><div><b id="nS">–</b>stitches</div><div><b id="nC">–</b>colors</div><div><b id="nW">–</b>inches</div><div><b id="nT">–</b>about, total</div></div>
+<div><h2>Will it work on my machine?</h2>
+<p>This page is made only for Brother embroidery machines that take a 5×7 inch (130 × 180 mm) hoop and read PES files.</p>
+<ul style="margin:0 0 10px;padding-left:20px">
+<li><strong>Made for:</strong> 5×7 Brother models such as the PE770, PE800, PE900, SE1900 and SE2000.</li>
+<li><strong>Too small:</strong> 4×4 models such as the PE535, PE545, SE600 and SE700. The full-size designs made here won’t fit them.</li>
+<li><strong>Largest design:</strong> 126 × 176 mm (5.0 × 6.9 in), which leaves a small margin inside the hoop. New pictures start as large as they can.</li>
+<li><strong>Thread:</strong> colors are matched to Brother’s thread list. The machine stops at each color so you can change thread.</li>
+</ul>
+<p class="soft">Not sure? Look for “embroidery area” in your machine’s manual. Other brands may need a different file type.</p></div>
 <style>
 #cols{list-style:none;margin:0;padding:0}
 #cols li{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
@@ -72,7 +82,7 @@ input[type=text]{font:16px Rubik,system-ui,sans-serif;min-height:44px;width:100%
 <div id="edit"><div class="set"><h2 style="margin:0">Picture</h2>
 <label class="row"><input id="auto" type="checkbox" checked>Pick colors automatically</label>
 <div class="f"><label for="k">Thread colors <output id="kO"></output></label><input id="k" type="range" min="2" max="12" value="5"></div>
-<div class="f"><label for="size">Width <output id="sizeO"></output></label><input id="size" type="range" min="20" max="126" value="90"></div>
+<div class="f"><label for="size">Width <output id="sizeO"></output></label><input id="size" type="range" min="20" max="126" value="126"></div>
 <label class="row"><input id="bg" type="checkbox" checked>Remove background</label>
 <label class="row"><input id="rot" type="checkbox">Rotate 90° to fit the hoop</label>
 <div class="f"><label for="ay">Move up or down <output id="ayO"></output></label><input id="ay" type="range" min="-60" max="60" value="0"></div>
@@ -394,7 +404,7 @@ async function build(re){ // re: also pick colors again
  const g=++gen;stop();say('Making stitches…');$('save').disabled=true;if(viewing){viewing=false;Q=null;re=true;mode()}
  if(busy){wk.terminate();pend={};start()}busy=1;
  try{
- if(re||!Q){if(Q)mark();sel=null;open=-1;const L=limits();$('size').max=L.max;if(+$('size').value>L.max)$('size').value=L.max;labels();
+ if(re||!Q){if(Q)mark();sel=null;open=-1;const L=limits();const full=+$('size').value>=+$('size').max;$('size').max=L.max;if(full||+$('size').value>L.max)$('size').value=L.max;labels();
   const wmm=+$('size').value,rot=$('rot').checked,[x,y,w,h]=$('bg').checked?img.crop:img.full,M=6;
   src.width=Math.round(wmm*5)+2*M;src.height=Math.max(1,Math.round(wmm*L.r*5))+2*M;const c=src.getContext('2d',{willReadFrequently:true}),W=src.width-2*M,H=src.height-2*M;
   if($('bg').checked&&img.edge){c.fillStyle=img.edge;c.fillRect(0,0,src.width,src.height)}c.imageSmoothingQuality='high';c.save();c.translate(src.width/2,src.height/2);if(rot){c.rotate(Math.PI/2);c.drawImage(img.c,x,y,w,h,-H/2,-W/2,H,W)}else c.drawImage(img.c,x,y,w,h,-W/2,-H/2,W,H);c.restore();
@@ -475,7 +485,8 @@ function selUI(){const d=$('sel');d.textContent='';if(viewing){return}if(!sel){d
  const x=document.createElement('button');x.textContent='Delete shape';x.onclick=()=>{const s=sel;sel=null;mark();for(const i of s.idx)Q.labels[i]=-1;build()};d.append(t,w,x)}
 
 // ---- drawing ----
-function fit(){if(!Q)return;const box=cv.parentElement.clientWidth,H=Math.min(innerHeight*.62,760),s=Math.min((box-18)/130,H/180),d=Math.min(2.5,devicePixelRatio||1);
+const wide=matchMedia('(min-width:700px)');addEventListener('resize',()=>{if(wide.matches)fit()});
+function fit(){if(!Q)return;const box=cv.parentElement.clientWidth,H=wide.matches?Math.max(240,Math.min(innerHeight-380,760)):Math.min(innerHeight*.62,760),s=Math.min((box-18)/130,H/180),d=Math.min(2.5,devicePixelRatio||1);
  cv.style.width=130*s+18+'px';cv.style.height=180*s+18+'px';cv.width=Math.round(130*s*d);cv.height=Math.round(180*s*d);k=cv.width/1300;
  base=document.createElement('canvas');base.width=cv.width;base.height=cv.height;bctx=base.getContext('2d');redraw()}
 function redraw(){basePos=0;if(!bctx)return;bctx.fillStyle='#f4f5f7';bctx.fillRect(0,0,base.width,base.height);bctx.fillStyle='#e6e9ef';const g=Math.max(3,Math.round(8*k));for(let y=0;y<base.height;y+=g)bctx.fillRect(0,y,base.width,1);for(let x=0;x<base.width;x+=g)bctx.fillRect(x,0,1,base.height);paint()}
@@ -503,7 +514,7 @@ for(const i of['den','pull'])$(i).oninput=()=>{$('fab').value='';$('fabT').textC
 for(const i of['ay','txt','ts','tx','ty','ta'])$(i).oninput=()=>later(false);for(const i of['ang','und','out','font','solo'])$(i).onchange=()=>later(false);
 $('fab').onchange=()=>{const f=FAB[$('fab').value];if(!f)return;$('den').value=f[0];$('pull').value=f[1];$('und').checked=!!f[2];$('fabT').textContent=f[3];later(false)};
 function mode(){$('tools').hidden=viewing;if(viewing)setTool('pick');$('edit').hidden=viewing;$('exp').hidden=viewing;$('sel').hidden=viewing;$('orig').hidden=viewing;$('undo').hidden=viewing;$('back').hidden=!viewing}
-async function load(f){if(!f)return;if(/\.(pes|pec)$/i.test(f.name))return loadPES(f);if(/\.json$/i.test(f.name)){try{await unpack(await f.text())}catch(e){say('That isn’t a project saved from this page.')}return}try{const u=URL.createObjectURL(f),im=new Image();im.src=u;await im.decode();img=trim(im);URL.revokeObjectURL(u);name=f.name.replace(/\.[^.]*$/,'').replace(/[^\w -]/g,'').trim()||'design';$('note').textContent=f.name;undo=[];$('undo').disabled=true;Q=null;$('auto').checked=true;$('ay').value=0;if(viewing){viewing=false;mode()}setTool('pick');build(true)}catch(e){say('That file did not open as an image. Try a PNG or JPG.')}}
+async function load(f){if(!f)return;if(/\.(pes|pec)$/i.test(f.name))return loadPES(f);if(/\.json$/i.test(f.name)){try{await unpack(await f.text())}catch(e){say('That isn’t a project saved from this page.')}return}try{const u=URL.createObjectURL(f),im=new Image();im.src=u;await im.decode();img=trim(im);URL.revokeObjectURL(u);name=f.name.replace(/\.[^.]*$/,'').replace(/[^\w -]/g,'').trim()||'design';$('note').textContent=f.name;undo=[];$('undo').disabled=true;Q=null;$('auto').checked=true;$('ay').value=0;$('size').value=$('size').max;if(viewing){viewing=false;mode()}setTool('pick');build(true)}catch(e){say('That file did not open as an image. Try a PNG or JPG.')}}
 let kept=null;
 async function loadPES(f){if(!f)return;try{const r=K.readPES(new Uint8Array(await f.arrayBuffer()));if(!r.B.some(b=>b.st.length))throw 0;stop();gen++;if(!viewing)kept={Q,undo,note:$('note').textContent};viewing=true;sel=null;tog('orig',false);Q={colors:r.colors,order:r.colors.map((_,i)=>i)};
   const b=K.bounds(r.B.filter(b=>b.st.length)),dx=Math.round(650-(b[0]+b[2])/2),dy=Math.round(900-(b[1]+b[3])/2);for(const c of r.B)for(const s of c.st){s[0]+=dx;s[1]+=dy}
