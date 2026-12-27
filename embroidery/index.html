@@ -40,7 +40,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 </style>
 <main>
 <section class="stage">
-<header><div><h1>PNG to PES</h1><p style="margin:6px 0 0">Made for the Brother PE900 and its 5×7 inch hoop</p></div><label class="file go">Open image<input id="file" type="file" accept="image/*,.json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></header>
+<header><div><a href="../" style="color:inherit;display:inline-block;padding:4px 0 8px">← Home</a><h1>PNG to PES</h1><p style="margin:6px 0 0">Made for the Brother PE900 and its 5×7 inch hoop</p></div><label class="file go">Open image<input id="file" type="file" accept="image/*,.json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></header>
 <div class="hoop"><canvas id="cv" role="img" aria-label="Simulated stitch-out in the hoop"></canvas><div id="msg" role="status"></div></div>
 <div class="bar"><button id="play">Play</button><input id="seek" type="range" min="0" max="1" value="1" aria-label="Stitch position"></div>
 <div class="bar" style="flex-wrap:wrap;margin-top:4px"><button id="orig" aria-pressed="false">Original</button><button id="jumps" aria-pressed="false">Jumps</button><button id="heat" aria-pressed="false">Density</button><button id="hoops" aria-pressed="true" hidden>Hoops</button><button id="undo" title="Ctrl+Z" disabled>Undo</button><button id="redo" title="Ctrl+Shift+Z or Ctrl+Y" disabled>Redo</button><button id="back" hidden>Back to my design</button></div>
@@ -557,7 +557,7 @@ function selUI(){const d=$('sel');d.textContent='';if(viewing){return}if(!sel){d
 
 // ---- drawing ----
 const wide=matchMedia('(min-width:700px)');addEventListener('resize',()=>{if(wide.matches)fit()});
-function fit(){if(!Q)return;const box=cv.parentElement.clientWidth,H=wide.matches?Math.max(240,Math.min(innerHeight-380,760)):Math.min(innerHeight*.62,760),s=Math.min((box-18)/(GW/5),H/(GH/5)),d=Math.min(2.5,devicePixelRatio||1);
+function fit(){if(!Q)return;const box=cv.parentElement.clientWidth,H=wide.matches?Math.max(240,Math.min(innerHeight-420,760)):Math.min(innerHeight*.62,760),s=Math.min((box-18)/(GW/5),H/(GH/5)),d=Math.min(2.5,devicePixelRatio||1);
  cv.style.width=GW/5*s+18+'px';cv.style.height=GH/5*s+18+'px';cv.width=Math.round(GW/5*s*d);cv.height=Math.round(GH/5*s*d);k=cv.width/(GW*2);
  base=document.createElement('canvas');base.width=cv.width;base.height=cv.height;bctx=base.getContext('2d');redraw()}
 function redraw(){basePos=0;if(!bctx)return;bctx.fillStyle='#f4f5f7';bctx.fillRect(0,0,base.width,base.height);bctx.fillStyle='#e6e9ef';const g=Math.max(3,Math.round(8*k));for(let y=0;y<base.height;y+=g)bctx.fillRect(0,y,base.width,1);for(let x=0;x<base.width;x+=g)bctx.fillRect(x,0,1,base.height);paint()}
@@ -629,7 +629,10 @@ $('save').onclick=()=>{const fs=hoopFiles();if(fs.length>1){const z=new Blob(K.z
 $('proj').onclick=()=>{const b=new Blob([pack()]);give(name+'-project.json',b,{name:name+'-project.json',data:b},'Project saved. Use Open image to load it again.')};
 let lw=0;const ro=new ResizeObserver(()=>{const w=cv.parentElement.clientWidth;if(w!=lw){lw=w;fit()}});ro.observe(cv.parentElement);
 picked();
-{let t=null;try{t=localStorage.getItem('png2pes')}catch(e){}const fresh=()=>{img=trim(sample());labels();build(true)};if(t)unpack(t).catch(()=>{Q=null;fresh()});else fresh()}
+{let t=null;try{t=localStorage.getItem('png2pes')}catch(e){}const fresh=()=>{img=trim(sample());labels();build(true)};const begin=()=>{if(t)unpack(t).catch(()=>{Q=null;fresh()});else fresh()};
+ // a picture sent over from the photo editor
+ const sent=()=>new Promise((ok,no)=>{const q=indexedDB.open('poppy',1);q.onupgradeneeded=()=>q.result.createObjectStore('send');q.onerror=()=>no(q.error);q.onsuccess=()=>{const db=q.result,s=db.transaction('send','readwrite').objectStore('send'),g=s.get('picture');g.onsuccess=()=>{s.delete('picture');ok(g.result);db.close()};g.onerror=()=>no(g.error)}});
+ if(location.hash=='#from-editor'){history.replaceState(null,'',location.pathname);sent().then(b=>b?load(new File([b],'From photo editor.png',{type:'image/png'})):begin()).catch(begin)}else begin()}
 }
 </script>
 </body></html>
