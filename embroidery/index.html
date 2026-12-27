@@ -31,6 +31,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #msg:empty{display:none}
 .bar{display:flex;gap:10px;align-items:center;margin-top:10px}
 .bar button{border-color:#fff8;flex:none}.bar button[aria-pressed=true]{background:#fff;color:#16213a}
+#leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:14px}#leg span{display:inline-flex;align-items:center;gap:6px}#leg i{width:14px;height:14px;border-radius:3px;border:1px solid #fff8;flex:none}
 #note{font-size:14px;margin:4px 0 0;min-height:21px}
 .panel{padding:22px 16px;display:grid;gap:26px;align-content:start}
 .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -44,6 +45,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 <div class="hoop"><canvas id="cv" role="img" aria-label="Simulated stitch-out in the hoop"></canvas><div id="msg" role="status"></div></div>
 <div class="bar"><button id="play">Play</button><input id="seek" type="range" min="0" max="1" value="1" aria-label="Stitch position"></div>
 <div class="bar" style="flex-wrap:wrap;margin-top:4px"><button id="orig" aria-pressed="false">Original</button><button id="jumps" aria-pressed="false">Jumps</button><button id="heat" aria-pressed="false">Density</button><button id="hoops" aria-pressed="true" hidden>Hoops</button><button id="undo" title="Ctrl+Z" disabled>Undo</button><button id="redo" title="Ctrl+Shift+Z or Ctrl+Y" disabled>Redo</button><button id="back" hidden>Back to my design</button></div>
+<div id="leg" hidden><strong>Layers of thread</strong><span id="legT"><i style="background:#8b3fc4"></i>Under 0.6: thin, fabric may show</span><span><i style="background:#7fb2e5"></i>Up to 2: normal</span><span><i style="background:#f5cf3a"></i>2 to 3: thick</span><span><i style="background:#f08a00"></i>3 to 4: very thick</span><span><i style="background:#c4001d"></i>Over 4: too dense</span></div>
 <div class="bar" style="flex-wrap:wrap" role="group" aria-label="Edit tools" id="tools"><button data-t="pick" aria-pressed="true">Select</button><button data-t="paint" aria-pressed="false">Paint</button><button data-t="erase" aria-pressed="false">Erase</button></div>
 <div id="brush" class="opt" hidden><label>Paint color<select id="bc"></select></label><label>Brush <span id="bsO"></span><input id="bs" type="range" min="10" max="120" value="30"></label></div>
 <div id="sel"></div>
@@ -124,7 +126,7 @@ input[type=text]{font:16px Rubik,system-ui,sans-serif;min-height:44px;width:100%
 <button id="proj" style="width:100%;margin-top:10px">Save project to edit later</button>
 <p id="saved" class="soft" role="status" style="margin-top:8px">Copy the .pes file to a USB stick for the machine.</p></div>
 <div><h2>Check a PES you already have</h2><p>Open a bought or downloaded design to watch it sew and look for problems.</p><label class="file" style="width:100%">Open PES file<input id="pesf" type="file" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
-<div><h2>Before you sew the real thing</h2><p>Sew it once on scrap of the same fabric with the same stabilizer. The preview can't show puckering, thread tension or fabric stretch.</p><p>Gaps between colors: raise pull compensation. Stiff or puckered: raise row spacing. Fabric showing through: lower it.</p></div>
+<div><h2>Before you sew the real thing</h2><p>Sew it once on scrap of the same fabric with the same stabilizer. The preview can't show puckering, thread tension or fabric stretch.</p><p>Gaps between colors: raise pull compensation. Stiff or puckered: raise row spacing. Fabric showing through: lower it. To change just one color or shape, use its Density setting.</p></div>
 </section>
 </main>
 <div id="print"></div>
@@ -302,22 +304,22 @@ function digitize(q,w,h,order,o){
     if(first){first(b.p);first=null}else for(const p of path(r,last,b.p))run(p);
     let side=b.side;
     s.forEach((g,gi)=>{const A=side?g.b:g.a,B=side?g.a:g.b,L=g.b-g.a,p=P(g,A);
-     if(gi&&Math.hypot(p[0]-last[0],p[1]-last[1])>10)for(const z of path(r,last,p))run(z);else if(gi&&L>45)put(p,2.5);
+     if(gi&&Math.hypot(p[0]-last[0],p[1]-last[1])>10)for(const z of path(r,last,p))run(z);else if(gi&&L>8)put(p,2.5); // both ends of every row: skipping one on narrow parts leaves slits
      if(L>45){const kk=g.k,ph=tex==1?0:tex==2?(((kk%8)+8)%8)/8:tex==3?((Math.sin(kk*12.9898)*43758.5453)%1+1)%1:PH[((kk%4)+4)%4],mid=[];for(let m=Math.ceil(g.a/len-ph);(m+ph)*len<g.b;m++){const t=(m+ph)*len;if(t-g.a>8&&g.b-t>8)mid.push(t)}if(side)mid.reverse();for(const t of mid)put(P(g,t))}
      put(P(g,B));side^=1})}
    return first};
-  const R=comps(q,w,h,-1,ci).filter(c=>c.idx.length>=(ci==o.text?8:30)).map(c=>{const z=region(c.idx,w),i=c.idx[0];z.type=o.ov[i]||o.types[ci];const cid=o.cut?o.cut[i]:0;if(cid){const W=o.info[cid-1];z.ratio=W.ratio;z.axis=W.axis;z.width=W.width;z.cut=true;if(!z.type&&!W.sat)z.type=1}z.ang=o.an[i]?(o.an[i]-1)*45:o.angs[ci]===''?o.angle:o.angs[ci];return z});
+  const R=comps(q,w,h,-1,ci).filter(c=>c.idx.length>=(ci==o.text?8:30)).map(c=>{const z=region(c.idx,w),i=c.idx[0];z.type=o.ov[i]||o.types[ci];const cid=o.cut?o.cut[i]:0;if(cid){const W=o.info[cid-1];z.ratio=W.ratio;z.axis=W.axis;z.width=W.width;z.cut=true;if(!z.type&&!W.sat)z.type=1}const dn=(o.dn&&o.dn[i])||(o.dens&&o.dens[ci])||20;z.sp=Math.max(2.5,o.spacing*20/dn);z.ang=o.an[i]?(o.an[i]-1)*45:o.angs[ci]===''?o.angle:o.angs[ci];return z});
   while(R.length){
    const cur=last||pos;let bi=0,bd=1e9;R.forEach((r,i)=>{const dx=Math.max(r.ox-cur[0],0,cur[0]-r.ox-r.w*PX),dy=Math.max(r.oy-cur[1],0,cur[1]-r.oy-r.h*PX),d=ci==o.text?r.ox:Math.hypot(dx,dy);if(d<bd){bd=d;bi=i}});
    const r=R.splice(bi,1)[0];if(r.type==4){app.push(r);continue}
    let a=r.ang==='auto'?(r.ratio>2.2&&r.width<5?r.axis+Math.PI/2:(n%2?-Math.PI/4:Math.PI/4)):+r.ang*Math.PI/180;
    let start=p=>{if(last)lock();const x=Math.round(p[0]),y=Math.round(p[1]);out.push([x,y,1]);last=[x,y];lock()};
-   const sat=(r.type==0||r.type==2)&&satin(r,o,r.type==2);
+   const sat=(r.type==0||r.type==2)&&satin(r,{...o,spacing:r.sp},r.type==2);
    if(sat){sewSatin(r,sat,cur,put,run,start,()=>last);continue}
    if(r.type==3){for(const C of contours(r)){const c0=last||pos;let j=0,jd=1e9;C.forEach((p,i)=>{const d=Math.hypot(p[0]-c0[0],p[1]-c0[1]);if(d<jd){jd=d;j=i}});const L=simplify(C.slice(j,-1).concat(C.slice(0,j+1)),1.6);
      start(L[0]);for(let k=0;k<2;k++)for(const p of L.slice(1))run(p,22)}continue}
    if(o.underlay&&r.area>14&&r.width>2)start=fill(r,sections(r,a+Math.PI/2,25,-6),30,start);
-   start=fill(r,sections(r,a,o.spacing,o.pull),34,start);
+   start=fill(r,sections(r,a,r.sp,o.pull),34,start);
    if(start)continue;
    if(o.outline&&r.width>.8&&!r.cut)for(const C of contours(r)){let j=0,jd=1e9;C.forEach((p,i)=>{const d=Math.hypot(p[0]-last[0],p[1]-last[1]);if(d<jd){jd=d;j=i}});
     const L=simplify(C.slice(j,-1).concat(C.slice(0,j+1)),1.6);for(const p of path(r,last,L[0]))run(p);for(const p of L.slice(1))run(p,22)}
@@ -327,7 +329,7 @@ function digitize(q,w,h,order,o){
    for(const r of app)for(const C of contours(r)){
     const go=p=>{if(last)lock();const x=Math.round(p[0]),y=Math.round(p[1]);out.push([x,y,1]);last=[x,y];lock()};
     if(stage<3){const L=simplify(C,1.6);go(L[0]);for(let k=0;k<stage;k++)for(const p of L.slice(1))run(p,22);continue}
-    const st=o.spacing/2,Q=[C[0]];let left=st;for(let i=1;i<C.length;i++){let a=C[i-1],b=C[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);while(l>=left){a=[a[0]+(b[0]-a[0])*left/l,a[1]+(b[1]-a[1])*left/l];Q.push(a);l=Math.hypot(b[0]-a[0],b[1]-a[1]);left=st}left-=l}
+    const st=r.sp/2,Q=[C[0]];let left=st;for(let i=1;i<C.length;i++){let a=C[i-1],b=C[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);while(l>=left){a=[a[0]+(b[0]-a[0])*left/l,a[1]+(b[1]-a[1])*left/l];Q.push(a);l=Math.hypot(b[0]-a[0],b[1]-a[1]);left=st}left-=l}
     const N=Q.length,g=Math.max(1,Math.round(9/st));go(Q[0]);for(let i=0;i<N+6;i++){const p=Q[i%N],a=Q[(i-g+N)%N],b=Q[(i+g)%N],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,h=(i&1?-1:1)*17;put([p[0]-(b[1]-a[1])/l*h,p[1]+(b[0]-a[0])/l*h],3)}}
    if(last){lock();pos=last;blocks.push({color:ci,st:out,stage})}}
  });
@@ -415,13 +417,15 @@ let wk,pend={},seq=0;
 function start(){wk=new Worker(url);wk.onmessage=e=>{const p=pend[e.data.id];delete pend[e.data.id];if(p)e.data.err?p[1](e.data.err):p[0](e.data)}}
 start();
 const ask=m=>new Promise((a,b)=>{m.id=++seq;pend[seq]=[a,b];wk.postMessage(m)});
-let img,name='sample',Q=null,blocks=[],flat=[],shown=0,playing=0,gen=0,base,bctx,basePos=0,k=1,busy=0,open=-1,sel=null,undo=[],redo=[],viewing=false,last=null,comp=null,drag=null,skip=false,pend1=false;
+let img,name='sample',Q=null,blocks=[],flat=[],shown=0,playing=0,gen=0,base,bctx,basePos=0,k=1,busy=0,open=-1,sel=null,undo=[],redo=[],viewing=false,last=null,comp=null,covT=null,drag=null,skip=false,pend1=false;
 const on={orig:false,jumps:false,heat:false,hoops:true};
-const txt={rgb:[22,33,58],thread:21,name:'Ultramarine',on:true,type:2,ang:'',look:0};{const t=K.nearest(txt.rgb);txt.thread=t.i;txt.name=t.name}
+const txt={rgb:[22,33,58],thread:21,name:'Ultramarine',on:true,type:2,ang:'',look:0,dens:0};{const t=K.nearest(txt.rgb);txt.thread=t.i;txt.name=t.name}
 const col=c=>c==TI?txt:c==MK?mk:Q.colors[c],hex=c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
 const say=t=>{$('msg').textContent='';if(t){const s=document.createElement('span');s.textContent=t;$('msg').append(s)}};
 const FAB={cotton:[40,2,1,'Medium tear-away stabilizer behind.'],denim:[40,2,1,'Medium tear-away stabilizer behind.'],knit:[45,4,1,'Cut-away stabilizer behind. Don’t stretch the shirt in the hoop.'],towel:[35,4,1,'Tear-away behind, water-soluble topper on top so loops don’t poke through.'],light:[50,2,1,'Light stabilizer behind. Avoid big solid areas.']};
 const LOOK=[['0','Brick'],['1','Ridges'],['2','Twill'],['3','Scattered']];
+// thread density in steps of 5%, relative to the row spacing setting. 0 follows the color, or the setting itself
+const DENS=[['15','25% lighter'],['20','Normal'],['23','15% denser'],['26','30% denser'],['30','50% denser']];
 const STY=[['0','Auto'],['1','Fill'],['2','Satin'],['3','Outline only'],['4','Appliqué']],DIR=[['','Default'],['0','Horizontal'],['45','45°'],['90','Vertical'],['135','135°']];
 
 function sample(){const c=document.createElement('canvas');c.width=900;c.height=900;const g=c.getContext('2d'),e=(f,...a)=>{g.fillStyle=f;g.beginPath();g.ellipse(...a);g.fill()};
@@ -443,7 +447,7 @@ function labels(){$('kO').value=$('k').value+($('auto').checked?' (auto)':'');$(
 
 // ---- undo ----
 const settings=()=>{const v={};for(const i of SET)v[i]=$(i).type=='checkbox'?$(i).checked:$(i).value;return{v,max:$('size').max}};
-const snap=()=>({set:last,txt:{...txt,rgb:txt.rgb.slice()},Q:{...Q,labels:Q.labels.slice(),ov:Q.ov.slice(),an:Q.an.slice(),colors:Q.colors.map(c=>({...c,rgb:c.rgb.slice()})),order:Q.order.slice()}});
+const snap=()=>({set:last,txt:{...txt,rgb:txt.rgb.slice()},Q:{...Q,labels:Q.labels.slice(),ov:Q.ov.slice(),an:Q.an.slice(),dn:Q.dn.slice(),colors:Q.colors.map(c=>({...c,rgb:c.rgb.slice()})),order:Q.order.slice()}});
 function mark(){if(!Q||viewing)return;undo.push(snap());if(undo.length>(C*R>1?6:15))undo.shift();redo=[];hist()}
 const hist=()=>{$('undo').disabled=!undo.length;$('redo').disabled=!redo.length};
 function step(from,to){if(viewing||drag||stroke||!Q||!from.length)return;clearTimeout(tm);need=pend1=false;to.push(snap());const u=from.pop();Q=u.Q;Object.assign(txt,u.txt);
@@ -462,9 +466,9 @@ function textMask(){const s=$('txt').value.trim();if(!s)return null;const c=docu
 const off=()=>[Math.round($('ax').value*5),Math.round($('ay').value*5)];
 function compose(){const n=GW*GH,[dx,dy]=off(),a=Math.max(0,-dx),b=Math.min(GW,GW-dx),mv=(A,f)=>{const o=new A.constructor(n).fill(f);if(!$('solo').checked)for(let y=Math.max(0,-dy);y<Math.min(GH,GH-dy);y++)o.set(A.subarray(y*GW+a,y*GW+b),(y+dy)*GW+a+dx);return o};
  let lost=false;if(!$('solo').checked)for(let i=0;i<n&&!lost;i++){const c=Q.labels[i];if(c>=0&&Q.colors[c].on){const x=i%GW+dx,y=(i/GW|0)+dy;lost=x<3||y<3||x>=GW-3||y>=GH-3}}
- const L=mv(Q.labels,-1),ov=mv(Q.ov,0),an=mv(Q.an,0),t=textMask();if(t)for(let i=0;i<n;i++)if(t.m[i]){L[i]=TI;ov[i]=an[i]=0}
+ const L=mv(Q.labels,-1),ov=mv(Q.ov,0),an=mv(Q.an,0),dn=mv(Q.dn,0),t=textMask();if(t)for(let i=0;i<n;i++)if(t.m[i]){L[i]=TI;ov[i]=an[i]=dn[i]=0}
  for(let i=0;i<GW*3;i++)L[i]=L[n-1-i]=-1;for(let y=0;y<GH;y++)for(let x=0;x<3;x++)L[y*GW+x]=L[y*GW+GW-1-x]=-1;
- return{L,ov,an,t,lost}}
+ return{L,ov,an,dn,t,lost}}
 
 async function build(re){ // re: also pick colors again
  const g=++gen;stop();say('Making stitches…');$('save').disabled=true;if(viewing){viewing=false;Q=null;re=true;picked();mode()}
@@ -476,12 +480,12 @@ async function build(re){ // re: also pick colors again
   if($('bg').checked&&img.edge){c.fillStyle=img.edge;c.fillRect(0,0,src.width,src.height)}c.imageSmoothingQuality='high';c.save();c.translate(src.width/2,src.height/2);if(rot){c.rotate(Math.PI/2);c.drawImage(img.c,x,y,w,h,-H/2,-W/2,H,W)}else c.drawImage(img.c,x,y,w,h,-W/2,-H/2,W,H);c.restore();
   const sw=src.width,sh=src.height,px=c.getImageData(0,0,sw,sh).data,r=await ask({t:'q',px,w:sw,h:sh,k:$('auto').checked?0:+$('k').value,bg:$('bg').checked});if(g!=gen)return;
   const lb=new Int8Array(GW*GH).fill(-1),X=(GW-sw)>>1,Y=(GH-sh)>>1;for(let j=0;j<sh;j++)for(let i=0;i<sw;i++){const a=X+i,b=Y+j;if(a>=0&&b>=0&&a<GW&&b<GH)lb[b*GW+a]=r.q.labels[j*sw+i]}
-  Q={labels:lb,ov:new Uint8Array(GW*GH),an:new Uint8Array(GW*GH),colors:r.q.colors.map(c=>({...c,type:0,ang:'',look:0})),order:r.q.colors.map((_,i)=>i),pic:src.toDataURL(),g:[C,R]};if($('auto').checked){$('k').value=Math.max(2,Q.colors.length);labels()}}
+  Q={labels:lb,ov:new Uint8Array(GW*GH),an:new Uint8Array(GW*GH),dn:new Uint8Array(GW*GH),colors:r.q.colors.map(c=>({...c,type:0,ang:'',look:0,dens:0})),order:r.q.colors.map((_,i)=>i),pic:src.toDataURL(),g:[C,R]};if($('auto').checked){$('k').value=Math.max(2,Q.colors.length);labels()}}
  const has=!!$('txt').value.trim();if(has&&!Q.order.includes(TI))Q.order.push(TI);if(!has)Q.order=Q.order.filter(c=>c!=TI);
  if(has){const[w,f]=$('font').value.split('|');try{await Promise.race([document.fonts.load(`${w} 40px "${f}"`,$('txt').value),new Promise(r=>setTimeout(r,4000))])}catch(e){}if(g!=gen)return}
- const z=compose(),order=Q.order.filter(i=>col(i).on),types={},angs={},looks={};for(const i of order){looks[i]=col(i).look||0;types[i]=col(i).type;angs[i]=col(i).ang}
- const r=await ask({t:'d',C,R,labels:z.L,w:GW,h:GH,order,o:{ov:z.ov,an:z.an,types,angs,looks,text:TI,spacing:$('den').value/10,pull:+$('pull').value,angle:$('ang').value,underlay:$('und').checked,outline:$('out').checked}});
- if(g!=gen)return;blocks=r.b;joins={cuts:r.cuts||[],over:r.over||0};busy=0;comp=z.L;finish(z.t&&z.t.edge?'Lettering runs past the hoop. Make it smaller or move it.':z.lost?'Part of the picture is past the hoop edge and won’t be sewn.':'')}catch(e){if(g==gen){busy=0;drag=null;paint();say('Could not make stitches from this. Try fewer colors or a simpler picture.');console.error(e)}}}
+ const z=compose(),order=Q.order.filter(i=>col(i).on),types={},angs={},looks={},dens={};for(const i of order){dens[i]=col(i).dens||0;looks[i]=col(i).look||0;types[i]=col(i).type;angs[i]=col(i).ang}
+ const r=await ask({t:'d',C,R,labels:z.L,w:GW,h:GH,order,o:{ov:z.ov,an:z.an,dn:z.dn,types,angs,looks,dens,text:TI,spacing:$('den').value/10,pull:+$('pull').value,angle:$('ang').value,underlay:$('und').checked,outline:$('out').checked}});
+ if(g!=gen)return;blocks=r.b;joins={cuts:r.cuts||[],over:r.over||0};busy=0;comp=z.L;covT=z.ov;finish(z.t&&z.t.edge?'Lettering runs past the hoop. Make it smaller or move it.':z.lost?'Part of the picture is past the hoop edge and won’t be sewn.':'')}catch(e){if(g==gen){busy=0;drag=null;paint();say('Could not make stitches from this. Try fewer colors or a simpler picture.');console.error(e)}}}
 const hoopList=()=>[...new Set(blocks.map(b=>b.hoop||0))].map((k,i)=>({k,n:i+1,b:blocks.filter(b=>(b.hoop||0)==k)}));
 function finish(warn){
  drag=null;if(!viewing)last=settings();
@@ -495,10 +499,15 @@ function finish(warn){
 
 // ---- checks ----
 let heat=null;
+// which pixels are meant to be covered: not bare fabric, outlines or appliqué
+function thinMap(){const m=new Uint8Array(comp.length);for(let i=0;i<m.length;i++){const c=comp[i];if(c>=0&&col(c).on)m[i]=+((covT&&covT[i]||col(c).type)<3)}return m}
 function check(){const C=20,w=GW/10,h=GH/10,g=new Float32Array(w*h);let long=0,tiny=0,tr=0;
  for(const[a,b,c,d,j,ci]of flat){if(ci==MK)continue;if(j){tr++;continue}const l=Math.hypot(c-a,d-b);if(l>80)long++;if(l>0&&l<3)tiny++;const n=Math.max(1,Math.ceil(l/8));for(let i=0;i<n;i++){const t=(i+.5)/n,x=(a+(c-a)*t)/C|0,y=(b+(d-b)*t)/C|0;if(x>=0&&y>=0&&x<w&&y<h)g[y*w+x]+=l/n*4/(C*C)}}
- heat={g,w,h,C};const hot=g.filter(v=>v>4).length,R=[];
+ // thin: squares wholly inside a filled shape that got little thread
+ const thin=new Uint8Array(w*h);let bare=0;$('legT').hidden=viewing;if(!viewing&&comp&&comp.length==GW*GH){const an=thinMap();for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(g[y*w+x]<.6){let full=true;for(let j=0;j<10&&full;j++)for(let i=0;i<10;i++)if(!an[(y*10+j)*GW+x*10+i]){full=false;break}if(full){thin[y*w+x]=1;bare++}}}
+ heat={g,w,h,C,thin};const hot=g.filter(v=>v>4).length,R=[];
  R.push(hot?[1,`${hot} spot${hot>1?'s':''} with more than 4 layers of thread. Risk of stiff fabric or broken needles. Turn on Density to find them.`]:[0,'Thread density looks safe everywhere.']);
+ if(bare)R.push([1,`${bare} thin spot${bare>1?'s':''} where fabric may show. Turn on Density to find them, then tap the shape and raise its density or set Stitch to Fill.`]);
  R.push(long?[1,`${long} stitches longer than 8 mm. They can snag.`]:[0,'No overlong stitches.']);
  if(tiny>20)R.push([1,`${tiny} stitches under 0.3 mm. They can cause thread nests.`]);
  R.push([tr>60?1:0,`${tr} jumps between shapes${tr>60?'. Fewer colors or removing specks will cut this down.':'.'}`]);
@@ -516,7 +525,7 @@ function list(){const ol=$('cols');ol.textContent='';Q.order.forEach((ci,pos)=>{
  const mk=(t,d)=>{const x=document.createElement('button');x.textContent=t;x.setAttribute('aria-label',(d<0?'Sew earlier: ':'Sew later: ')+c.name);x.disabled=viewing||pos+d<0||pos+d>=Q.order.length;x.onclick=()=>{mark();const o=Q.order;[o[pos],o[pos+d]]=[o[pos+d],o[pos]];build()};return x};
  const l=document.createElement('label'),ck=document.createElement('input');l.className='ck';ck.type='checkbox';ck.checked=c.on;ck.disabled=viewing;ck.setAttribute('aria-label','Stitch '+c.name);ck.onchange=()=>{mark();col(ci).on=ck.checked;build()};l.append(ck);
  li.append(ci2,nm,mk('↑',-1),mk('↓',1),l);
- if(open==ci&&!viewing){const d=document.createElement('div');d.className='opt';d.append(pick(STY,String(c.type),'Stitch',v=>{mark();col(ci).type=+v;build()}),pick(DIR,c.ang,'Direction',v=>{mark();col(ci).ang=v;build()}),pick(LOOK,String(c.look||0),'Fill texture',v=>{mark();col(ci).look=+v;build()}));
+ if(open==ci&&!viewing){const d=document.createElement('div');d.className='opt';d.append(pick(STY,String(c.type),'Stitch',v=>{mark();col(ci).type=+v;build()}),pick(DIR,c.ang,'Direction',v=>{mark();col(ci).ang=v;build()}),pick(DENS,String(c.dens||20),'Density',v=>{mark();col(ci).dens=+v;build()}),pick(LOOK,String(c.look||0),'Fill texture',v=>{mark();col(ci).look=+v;build()}));
   if(ci!=TI&&Q.order.length>1)d.append(pick([['','Keep separate'],...Q.order.filter(z=>z!=ci&&z!=TI).map(z=>[z,col(z).name])],'','Merge into',v=>{if(v==='')return;mark();const L=Q.labels;for(let i=0;i<L.length;i++)if(L[i]==ci)L[i]=+v;Q.order=Q.order.filter(z=>z!=ci);open=-1;sel=null;build()}));li.append(d)}
  if(bs.some(b=>b.stage)){const p=document.createElement('p');p.className='soft';p.style.gridColumn='1/-1';p.textContent='Appliqué: the machine stops twice. After the first line, lay your fabric over it. After the second, trim close to the stitching. Then it sews the satin border.';li.append(p)}
  ol.append(li)});
@@ -527,23 +536,23 @@ let tool='pick',stroke=null;
 function setTool(t){tool=t;for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.t==t);$('brush').hidden=t=='pick';$('bc').parentElement.hidden=t!='paint';cv.classList.toggle('draw',t!='pick');cv.style.cursor='';sel=null;selUI();if(t!='pick'){stop();shown=flat.length;$('seek').value=shown;tog('orig',false);tog('heat',false)}paint()}
 $('tools').onclick=e=>{const t=e.target.dataset.t;if(t)setTool(t)};
 $('bs').oninput=()=>labels();
-$('bc').onchange=()=>{if($('bc').value!='new')return;mark();const i=Q.colors.length,u=new Set(Q.order.map(z=>col(z).thread)),t=K.T.find(t=>t.i==5&&!u.has(5))||K.T.find(t=>!u.has(t.i));Q.colors.push({rgb:t.rgb.slice(),thread:t.i,name:t.name,on:true,type:0,ang:'',look:0});Q.order.push(i);list();$('bc').value=i;say('');$('sel').textContent='New color added: '+t.name+'. Change it in the sew order list.'};
+$('bc').onchange=()=>{if($('bc').value!='new')return;mark();const i=Q.colors.length,u=new Set(Q.order.map(z=>col(z).thread)),t=K.T.find(t=>t.i==5&&!u.has(5))||K.T.find(t=>!u.has(t.i));Q.colors.push({rgb:t.rgb.slice(),thread:t.i,name:t.name,on:true,type:0,ang:'',look:0,dens:0});Q.order.push(i);list();$('bc').value=i;say('');$('sel').textContent='New color added: '+t.name+'. Change it in the sew order list.'};
 const spot=e=>{const r=cv.getBoundingClientRect(),b=9;return[(e.clientX-r.left-b)/(r.width-2*b)*GW,(e.clientY-r.top-b)/(r.height-2*b)*GH]};
 function dab(p){const q=stroke.p,R=+$('bs').value/4,a=q[q.length-1]||p;q.push(p);cx.strokeStyle=tool=='erase'?'#f4f5f7':hex(col(+$('bc').value).rgb);cx.lineCap='round';cx.lineWidth=R*4*k;cx.beginPath();cx.moveTo(a[0]*2*k,a[1]*2*k);cx.lineTo(p[0]*2*k,p[1]*2*k+.01);cx.stroke()}
 cv.onpointerdown=e=>{if(tool=='pick'||viewing||!Q||(tool=='paint'&&$('bc').value=='new'))return;e.preventDefault();cv.setPointerCapture(e.pointerId);stroke={id:e.pointerId,p:[]};dab(spot(e))};
 cv.onpointermove=e=>{if(stroke&&stroke.id==e.pointerId)for(const z of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e])dab(spot(z))};
 cv.onpointercancel=()=>{stroke=null;paint()};
 cv.onpointerup=e=>{if(!stroke||stroke.id!=e.pointerId)return;const p=stroke.p,R=+$('bs').value/4,[dx,dy]=off(),v=tool=='erase'?-1:+$('bc').value;stroke=null;mark();
- for(let s=0;s<p.length;s++){const a=p[Math.max(0,s-1)],b=p[s],l=(b[0]-a[0])**2+(b[1]-a[1])**2;for(let y=Math.floor(Math.min(a[1],b[1])-R);y<=Math.max(a[1],b[1])+R;y++)for(let x=Math.floor(Math.min(a[0],b[0])-R);x<=Math.max(a[0],b[0])+R;x++){const X=x-dx,Y=y-dy;if(X<0||Y<0||X>=GW||Y>=GH)continue;const t=l?Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))/l)):0;if((x-a[0]-t*(b[0]-a[0]))**2+(y-a[1]-t*(b[1]-a[1]))**2<=R*R){const i=Y*GW+X;Q.labels[i]=v;Q.ov[i]=Q.an[i]=0}}}
+ for(let s=0;s<p.length;s++){const a=p[Math.max(0,s-1)],b=p[s],l=(b[0]-a[0])**2+(b[1]-a[1])**2;for(let y=Math.floor(Math.min(a[1],b[1])-R);y<=Math.max(a[1],b[1])+R;y++)for(let x=Math.floor(Math.min(a[0],b[0])-R);x<=Math.max(a[0],b[0])+R;x++){const X=x-dx,Y=y-dy;if(X<0||Y<0||X>=GW||Y>=GH)continue;const t=l?Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))/l)):0;if((x-a[0]-t*(b[0]-a[0]))**2+(y-a[1]-t*(b[1]-a[1]))**2<=R*R){const i=Y*GW+X;Q.labels[i]=v;Q.ov[i]=Q.an[i]=Q.dn[i]=0}}}
  build()};
 
 // ---- projects ----
 const SET=['gc','gr','auto','k','size','bg','rot','ay','ax','txt','font','ts','tx','ty','ta','solo','fab','den','pull','ang','und','out'];
 const rle=A=>{const o=[];for(let i=0;i<A.length;){let j=i;while(j<A.length&&A[j]==A[i])j++;o.push(A[i],j-i);i=j}return o};
 const unrle=(o,A)=>{let i=0;for(let j=0;j+1<o.length;j+=2){A.fill(o[j],i,i+o[j+1]);i+=o[j+1]}return A};
-function pack(){const v={};for(const i of SET)v[i]=$(i).type=='checkbox'?$(i).checked:$(i).value;return JSON.stringify({app:'png-to-pes',v:1,name,note:$('note').textContent,set:v,max:$('size').max,txt,img:img.c.toDataURL(),Q:{...Q,labels:rle(Q.labels),ov:rle(Q.ov),an:rle(Q.an)}})}
+function pack(){const v={};for(const i of SET)v[i]=$(i).type=='checkbox'?$(i).checked:$(i).value;return JSON.stringify({app:'png-to-pes',v:1,name,note:$('note').textContent,set:v,max:$('size').max,txt,img:img.c.toDataURL(),Q:{...Q,labels:rle(Q.labels),ov:rle(Q.ov),an:rle(Q.an),dn:rle(Q.dn)}})}
 async function unpack(t){const d=JSON.parse(t);if(d.app!='png-to-pes')throw Error('not a project');const im=new Image();im.src=d.img;await im.decode();img=trim(im);name=String(d.name);$('note').textContent=String(d.note);$('gc').value=d.set.gc||1;$('gr').value=d.set.gr||1;picked();$('ax').value=0;$('size').max=d.max;for(const i of SET)if(i in d.set)$(i).type=='checkbox'?$(i).checked=d.set[i]:$(i).value=d.set[i];$('fabT').textContent=FAB[$('fab').value]?.[3]||'Your own settings.';
- Object.assign(txt,d.txt);Q={...d.Q,g:[C,R],labels:unrle(d.Q.labels,new Int8Array(GW*GH)),ov:unrle(d.Q.ov,new Uint8Array(GW*GH)),an:unrle(d.Q.an,new Uint8Array(GW*GH))};undo=[];redo=[];hist();sel=null;open=-1;viewing=false;mode();labels();await build()}
+ Object.assign(txt,{dens:0},d.txt);Q={...d.Q,g:[C,R],labels:unrle(d.Q.labels,new Int8Array(GW*GH)),ov:unrle(d.Q.ov,new Uint8Array(GW*GH)),an:unrle(d.Q.an,new Uint8Array(GW*GH)),dn:unrle(d.Q.dn||[],new Uint8Array(GW*GH))};undo=[];redo=[];hist();sel=null;open=-1;viewing=false;mode();labels();await build()}
 let keepT;const keep=()=>{clearTimeout(keepT);keepT=setTimeout(()=>{if(!viewing&&Q&&!busy)try{localStorage.setItem('png2pes',pack())}catch(e){}},1200)};
 
 // ---- pick one shape ----
@@ -552,7 +561,7 @@ cv.onclick=e=>{if(skip){skip=false;return}if(tool!='pick'||viewing||!Q||on.orig)
  selUI();paint()};
 function selUI(){const d=$('sel');d.textContent='';if(viewing){return}if(!sel){d.textContent='Drag the picture or lettering to move it. Tap a shape to change just that one.';return}
  const i0=sel.idx[0],each=f=>{mark();for(const i of sel.idx)f(i);build()},t=document.createElement('strong');t.textContent=`${col(sel.c).name} shape, ${(sel.idx.length*.04/100).toFixed(1)} cm²`;
- const w=document.createElement('div');w.className='opt';w.append(pick(Q.order.filter(z=>z!=TI).map(z=>[z,col(z).name]),sel.c,'Color',v=>{sel.c=+v;each(i=>Q.labels[i]=+v);sel=null}),pick([['0','Same as color'],...STY.slice(1)],String(Q.ov[i0]),'Stitch',v=>each(i=>Q.ov[i]=+v)),pick([['0','Same as color'],...DIR.slice(1).map(([a,b],i)=>[i+1,b])],String(Q.an[i0]),'Direction',v=>each(i=>Q.an[i]=+v)));
+ const w=document.createElement('div');w.className='opt';w.append(pick(Q.order.filter(z=>z!=TI).map(z=>[z,col(z).name]),sel.c,'Color',v=>{sel.c=+v;each(i=>Q.labels[i]=+v);sel=null}),pick([['0','Same as color'],...STY.slice(1)],String(Q.ov[i0]),'Stitch',v=>each(i=>Q.ov[i]=+v)),pick([['0','Same as color'],...DIR.slice(1).map(([a,b],i)=>[i+1,b])],String(Q.an[i0]),'Direction',v=>each(i=>Q.an[i]=+v)),pick([['0','Same as color'],...DENS],String(Q.dn[i0]),'Density',v=>each(i=>Q.dn[i]=+v)));
  const x=document.createElement('button');x.textContent='Delete shape';x.onclick=()=>{const s=sel;sel=null;mark();for(const i of s.idx)Q.labels[i]=-1;build()};d.append(t,w,x)}
 
 // ---- drawing ----
@@ -583,13 +592,13 @@ function paint(){if(!bctx)return;if(shown<basePos)return redraw();
   if(j){if(on.jumps){g.strokeStyle='#ff00c8';g.lineWidth=1.2;g.setLineDash([4,4]);g.beginPath();g.moveTo(X,Y);g.lineTo(U,V);g.stroke();g.setLineDash([])}continue}
   thread(g,flat[basePos])}
  if(drag&&drag.on){cx.drawImage(drag.still,0,0,cv.width,cv.height);cx.drawImage(drag.move,drag.dx*10*k,drag.dy*10*k,cv.width,cv.height)}else cx.drawImage(base,0,0);
- if(on.heat&&heat){cx.fillStyle='rgba(255,255,255,.72)';cx.fillRect(0,0,cv.width,cv.height);const{g,w,h,C}=heat,s=C*k;for(let i=0;i<g.length;i++)if(g[i]>.1){const v=g[i];cx.fillStyle=v>4?'#c4001d':v>3?'#f08a00':v>2?'#f5cf3a':'#7fb2e5';cx.fillRect(i%w*s,(i/w|0)*s,s+.5,s+.5)}}
+ if(on.heat&&heat){cx.fillStyle='rgba(255,255,255,.72)';cx.fillRect(0,0,cv.width,cv.height);const{g,w,h,C,thin}=heat,s=C*k;for(let i=0;i<g.length;i++)if(g[i]>.1||thin[i]){const v=g[i];cx.fillStyle=thin[i]?'#8b3fc4':v>4?'#c4001d':v>3?'#f08a00':v>2?'#f5cf3a':'#7fb2e5';cx.fillRect(i%w*s,(i/w|0)*s,s+.5,s+.5)}}
  if(on.orig&&!viewing){const s=2*k;if(pic.src!=Q.pic){pic=new Image();pic.onload=()=>paint();pic.src=Q.pic}else if(pic.width)cx.drawImage(pic,(((GW-pic.width)>>1)+$('ax').value*5)*s,(((GH-pic.height)>>1)+$('ay').value*5)*s,pic.width*s,pic.height*s)}
  else if(sel){cx.fillStyle='#ffb000';const s=2*k,[dx,dy]=off(),z=Math.max(2,s*1.6);for(const i of sel.idx)if(!sel.m[i-1]||!sel.m[i+1]||!sel.m[i-GW]||!sel.m[i+GW])cx.fillRect((i%GW+dx)*s-z/4,((i/GW|0)+dy)*s-z/4,z,z)}
  if(C*R>1&&on.hoops&&!viewing){const d=Math.min(2.5,devicePixelRatio||1);cx.lineWidth=1.5*d;cx.font=`600 ${14*d}px Rubik,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';for(const h of hoopList()){const x=h.k%C*1100*k,y=(h.k/C|0)*1600*k,q=2*d+h.k%2*2*d;cx.strokeStyle=['#0b63c4','#b0186e','#0a7a4b'][(h.k%C+(h.k/C|0))%3];cx.setLineDash([7*d,5*d]);cx.strokeRect(x+q,y+q,1300*k-2*q,1800*k-2*q);cx.setLineDash([]);const X=x+650*k,Y=y+18*d+(h.k>=C?200*k:0);cx.fillStyle=cx.strokeStyle;cx.beginPath();cx.arc(X,Y,12*d,0,7);cx.fill();cx.fillStyle='#fff';cx.fillText(h.n,X,Y)}}
  if(shown<flat.length&&shown>0&&!on.orig){const s=flat[shown-1];cx.fillStyle='#d8232f';cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.arc(s[2]*k,s[3]*k,6,0,7);cx.fill();cx.stroke()}}
 function stop(){playing=0;$('play').textContent='Play'}
-const tog=(i,v)=>{on[i]=v;$(i).setAttribute('aria-pressed',v)};
+const tog=(i,v)=>{on[i]=v;if(i=='heat')$('leg').hidden=!v;$(i).setAttribute('aria-pressed',v)};
 $('play').onclick=()=>{if(playing)return stop();if(!flat.length)return;if(shown>=flat.length)shown=0;tog('orig',false);tog('heat',false);sel=null;selUI();const me=playing=Date.now();$('play').textContent='Pause';let t0=performance.now();
  const step=t=>{if(playing!=me)return;shown=Math.min(flat.length,shown+Math.max(1,Math.round(flat.length*Math.min(100,t-t0)/20000)));t0=t;$('seek').value=shown;paint();shown<flat.length?requestAnimationFrame(step):stop()};requestAnimationFrame(step)};
 $('seek').oninput=()=>{stop();shown=+$('seek').value;paint()};
