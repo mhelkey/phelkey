@@ -39,12 +39,36 @@
 
     addEventListener('message', e => {
       if (e.origin !== APP || e.source !== frame.contentWindow || !e.data) return;
-      if (e.data.poppy === 'ready') { clearTimeout(slow); status.textContent = ''; send.disabled = add.disabled = false; frame.focus(); loadFonts(); return; }
+      if (e.data.poppy === 'ready') { clearTimeout(slow); status.textContent = ''; send.disabled = add.disabled = false; frame.focus(); loadFonts(); if (window.showSaveFilePicker) frame.contentWindow.postMessage({ poppy: 'files' }, APP); return; }
+      if (e.data.poppy === 'file') { useFile(e.data); return; }
       if (e.data.poppy === 'font-added' || e.data.poppy === 'font-failed') { waiting.get(e.data.name)?.(e.data.poppy === 'font-added'); return; }
       if (!job || e.data.id !== job.id) return;
       if (e.data.poppy === 'picture') job.done(e.data.data);
       if (e.data.poppy === 'error') job.fail(new Error('export'));
     });
+
+    // File > Open, Save and Save as: browsers don't let a page inside another page use files on the computer, so the
+    // editor asks this page to. It only ever gets a number for each file that you picked.
+    const picked = [];
+    const remember = handle => ({ key: picked.push(handle) - 1, name: handle.name });
+    const lastModified = async handle => (await handle.getFile()).lastModified;
+    const fileActions = {
+      open: async () => Promise.all((await showOpenFilePicker({ multiple: true })).map(async h => ({ ...remember(h), file: await h.getFile() }))),
+      saveAs: async ({ name, types }) => remember(await showSaveFilePicker({ suggestedName: name.replace(/[\\/:*?"<>|]/g, '_'), types })),
+      allow: async ({ key }) => await picked[key].requestPermission({ mode: 'readwrite' }) === 'granted',
+      lastModified: ({ key }) => lastModified(picked[key]),
+      write: async ({ key, content }) => {
+        const writable = await picked[key].createWritable(); // the old content stays until close()
+        try { await writable.write(content); await writable.close(); }
+        catch (e) { await writable.abort().catch(() => {}); throw e; }
+      },
+    };
+    const useFile = async request => {
+      const answer = { poppy: 'file-done', id: request.id };
+      try { answer.result = await fileActions[request.action](request); }
+      catch (e) { answer.error = { name: e.name, message: e.message }; }
+      frame.contentWindow.postMessage(answer, APP);
+    };
 
     // your own fonts: saved in this browser only, and handed to the editor each time it opens
     const add = document.getElementById('add'), files = document.getElementById('files'), waiting = new Map();

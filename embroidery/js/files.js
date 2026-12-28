@@ -8,15 +8,18 @@ import { forgetHistory, rememberChange } from './history.js';
 import { blankDesign, drawSample, measurePicture } from './picture.js';
 import { isDragging, setTool } from './pointer.js';
 import { forgetSavedProject, openProject } from './project.js';
+import { plainName, setUpProjectFile, useProjectFile } from './project-file.js';
 import { applyHoopLayout, resetSettings, usePictureWidthLimit } from './settings.js';
 import { app, HOOP, newColor, resetSpecialColors, UNITS_PER_PIXEL } from './state.js';
 
-export async function openFile(file) {
+/** `handle` gives access to the file on disk, so a project can be saved back to it. */
+export async function openFile(file, handle = null) {
   if (!file) return;
   if (/\.(pes|pec)$/i.test(file.name)) return openPes(file);
   if (/\.json$/i.test(file.name)) {
     try {
       await openProject(await file.text());
+      await useProjectFile(handle);
     } catch (error) {
       console.error(error);
       say('That isn’t a project saved from this page.');
@@ -33,14 +36,15 @@ export async function openFile(file) {
     say('That file did not open as an image. Try a PNG or JPG.');
     return;
   }
-  const plainName = file.name.replace(/\.[^.]*$/, '').replace(/[^\w -]/g, '').trim();
-  app.name = plainName || 'design';
+  useProjectFile(null);
+  app.name = plainName(file.name);
   $('note').textContent = file.name;
   app.design = null;
   app.viewing = false;
   forgetHistory();
   resetZoom();
-  $('borderShape').value = ''; // a patch border is a choice for each picture
+  $('borderShape').value = ''; // a patch is a choice for each picture
+  $('fillPatch').checked = false;
   applyHoopLayout();
   showMode();
 
@@ -54,6 +58,7 @@ export async function openFile(file) {
 
 /** Start over with an empty hoop and default settings. */
 export function emptyHoop() {
+  useProjectFile(null);
   app.name = 'design';
   app.picture = null;
   app.selection = null;
@@ -79,6 +84,7 @@ function clear() {
 }
 
 function openSample() {
+  useProjectFile(null);
   app.name = 'sample';
   app.picture = measurePicture(drawSample());
   $('note').textContent = 'Sample design. Open, drop or paste (Ctrl+V) your own image to replace it.';
@@ -156,7 +162,16 @@ function onPaste(event) {
   openFile(isUnnamed ? new File([file], 'Pasted image.png', { type: file.type }) : file);
 }
 
+async function onDrop(event) {
+  event.preventDefault();
+  const file = event.dataTransfer.files[0];
+  // ask right away: the dropped items are gone after the first await
+  const asking = event.dataTransfer.items[0]?.getAsFileSystemHandle?.();
+  openFile(file, await asking?.catch(() => null));
+}
+
 export function setUpFiles() {
+  setUpProjectFile(openFile);
   addEventListener('paste', onPaste);
   $('back').onclick = closePes;
   $('clear').onclick = clear;
@@ -169,8 +184,5 @@ export function setUpFiles() {
     };
   }
   addEventListener('dragover', (event) => event.preventDefault());
-  addEventListener('drop', (event) => {
-    event.preventDefault();
-    openFile(event.dataTransfer.files[0]);
-  });
+  addEventListener('drop', onDrop);
 }

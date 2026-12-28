@@ -15,7 +15,7 @@ import { setTool, setUpPointer } from './pointer.js';
 import { openProject, savedProject } from './project.js';
 import { setUpDeleteKey } from './select.js';
 import { applyFabric, applyHoopLayout, showFabricAdvice } from './settings.js';
-import { app, border } from './state.js';
+import { app, background, border } from './state.js';
 
 /** Run `action` whenever one of the controls changes. */
 function onChange(ids, action) {
@@ -63,6 +63,10 @@ function setUpSettings() {
     if (!$('borderShape').value) return;
     border.on = true;
     requestBorderFit();
+  });
+  onChange(['fillPatch'], () => {
+    buildSoon();
+    if ($('fillPatch').checked) background.on = true;
   });
   $('fitBorder').onclick = () => {
     if (app.busy || !app.design) return;

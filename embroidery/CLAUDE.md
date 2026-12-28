@@ -9,6 +9,8 @@ real logos or stock art.
   `engine-wasm/`, which is committed because the page loads it.
 - `js/`: the page, as plain ES modules. The engine's slow parts run in `worker.js`.
 - `benchmarks/`: pictures, a runner and a baseline.
+- `../editor/`: shows the miniPaint fork (its own repository) in an iframe. Browsers block file access
+  in there, so `editor/index.html` reads and writes files for it, through `poppy-bridge.js` in the fork.
 
 Units: 1 stitch unit = 0.1 mm, 1 picture pixel = 0.2 mm = 2 units.
 
@@ -40,6 +42,8 @@ Units: 1 stitch unit = 0.1 mm, 1 picture pixel = 0.2 mm = 2 units.
   main color on a clear background), splitting wide shapes into satin (chopped up a logo's
   border), and thickening all lines (closed the gaps between them).
 - The same logo can go wrong at 60 mm and look fine at 126 mm. Check every size.
+- A patch background skips the area under large solid shapes and tucks only 1 mm under the border.
+  Filling out to the middle of the border gave 158 dense spots on a poppy patch, now 19.
 - Thin lines (under 0.9 mm) are a running stitch out and back, spaced to the drawn width. Satin
   can't be narrower than about 1.2 mm. Choosing Satin for a color forces it.
 - Nothing has been checked on a real machine yet. Don't claim that it sews well.

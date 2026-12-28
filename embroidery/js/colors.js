@@ -7,7 +7,7 @@ import { nearestThread, threads } from './engine.js';
 import { rememberChange } from './history.js';
 import { showSelection } from './select.js';
 import {
-  app, BORDER, border, colorOf, hexOf, hoopCount, LETTERING, newColor,
+  app, BACKGROUND, BORDER, colorOf, hexOf, hoopCount, LETTERING, newColor,
 } from './state.js';
 
 // [value, text]. The numbers are what the engine expects.
@@ -24,6 +24,9 @@ const TEXTURES = [[0, 'Brick'], [1, 'Ridges'], [2, 'Twill'], [3, 'Scattered']];
 const usedThreads = (except) =>
   app.design.order.filter((id) => id !== except).map((id) => colorOf(id).thread);
 
+/** The background always sews first and the border last. */
+const isPatchPart = (id) => id === BORDER || id === BACKGROUND;
+
 /** Colors that come from the picture, in sewing order. */
 export const pictureColors = () => app.design.order.filter((id) => id !== LETTERING);
 
@@ -36,21 +39,26 @@ function change(id, changes) {
 
 export function showColors() {
   const showsBorder = !app.viewing && $('borderShape').value && hoopCount() === 1;
-  const ids = [...app.design.order, ...(showsBorder ? [BORDER] : [])];
+  const showsBackground = showsBorder && $('fillPatch').checked;
+  const ids = [
+    ...(showsBackground ? [BACKGROUND] : []),
+    ...app.design.order,
+    ...(showsBorder ? [BORDER] : []),
+  ];
   $('colors').replaceChildren(...ids.map(colorRow));
   showMergeChoices();
   showBrushColors();
 }
 
-function colorRow(id, position) {
+function colorRow(id) {
   const color = colorOf(id);
   const blocks = app.blocks.filter((block) => block.color === id);
   const row = make('li', { className: color.on ? '' : 'off' });
   row.append(
     swatch(id),
     nameButton(id, blocks),
-    moveButton(id, position, -1),
-    moveButton(id, position, 1),
+    moveButton(id, -1),
+    moveButton(id, 1),
     onOffBox(id),
   );
   if (app.openColor === id && !app.viewing) row.append(colorOptions(id));
@@ -79,8 +87,8 @@ function swatch(id) {
   input.onchange = () => {
     rememberChange();
     const rgb = [1, 3, 5].map((i) => parseInt(input.value.slice(i, i + 2), 16));
-    // the border may share a thread with the design
-    const thread = nearestThread(rgb, id === BORDER ? [] : usedThreads(id));
+    // the patch may share a thread with the design
+    const thread = nearestThread(rgb, isPatchPart(id) ? [] : usedThreads(id));
     Object.assign(colorOf(id), { rgb, thread: thread.number, name: thread.name });
     showColors();
     showSelection();
@@ -91,7 +99,12 @@ function swatch(id) {
 
 function nameButton(id, blocks) {
   const isOpen = app.openColor === id;
-  const prefix = { [LETTERING]: 'Lettering: ', [BORDER]: 'Patch border: ' }[id] ?? '';
+  const prefixes = {
+    [LETTERING]: 'Lettering: ',
+    [BORDER]: 'Patch border: ',
+    [BACKGROUND]: 'Patch background: ',
+  };
+  const prefix = prefixes[id] ?? '';
   const count = blocks.reduce((sum, block) => sum + block.stitches.length, 0);
   let details = count ? `${count.toLocaleString()} stitches` : 'not stitched';
   if (!app.viewing) details += isOpen ? ' · close' : ' · options';
@@ -109,13 +122,14 @@ function nameButton(id, blocks) {
   return button;
 }
 
-function moveButton(id, position, step) {
+function moveButton(id, step) {
   const { order } = app.design;
+  const position = order.indexOf(id);
   const target = position + step;
   const button = make('button', {
     textContent: step < 0 ? '↑' : '↓',
     'aria-label': `${step < 0 ? 'Sew earlier' : 'Sew later'}: ${colorOf(id).name}`,
-    disabled: app.viewing || id === BORDER || target < 0 || target >= order.length,
+    disabled: app.viewing || isPatchPart(id) || target < 0 || target >= order.length,
   });
   button.onclick = () => {
     rememberChange();
@@ -146,8 +160,12 @@ function colorOptions(id) {
     options.append(density);
     return options;
   }
+  if (id !== BACKGROUND) {
+    options.append(
+      dropdown('Stitch', STITCHES, color.stitch, (value) => change(id, { stitch: Number(value) })),
+    );
+  }
   options.append(
-    dropdown('Stitch', STITCHES, color.stitch, (value) => change(id, { stitch: Number(value) })),
     dropdown('Direction', [['', 'Default'], ...DIRECTIONS], color.angle, (angle) =>
       change(id, { angle }),
     ),

@@ -5,6 +5,7 @@ use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 
 use serde::{Deserialize, Serialize};
 
+use crate::background::{self, BACKGROUND_COLOR};
 use crate::border::{self, BorderJob};
 use crate::fill::{self, Entry, Rows, Texture};
 use crate::geometry::{loop_from_nearest, loop_normals, point, resample_loop, simplify, Point};
@@ -70,6 +71,8 @@ pub struct Settings {
     /// This color holds lettering, which keeps small parts such as dots.
     pub lettering: i8,
     pub border: Option<BorderJob>,
+    /// How to fill the patch behind the design. Needs a border.
+    pub background: Option<ColorSettings>,
 }
 
 /// The picture, plus settings for single shapes. All maps have one entry per pixel;
@@ -123,7 +126,8 @@ struct Job {
     spacing: f64,
     /// Radians.
     angle: f64,
-    is_cut: bool,
+    /// Leave out the running stitch around a fill: another part or the border goes there.
+    skip_edge: bool,
     is_lettering: bool,
 }
 
@@ -135,6 +139,14 @@ pub fn digitize(picture: Picture, settings: &Settings, cuts: Option<&Cuts>) -> V
         Some(sewn) => (sewn.fabric_lines, Some(sewn.satin)),
         None => (Vec::new(), None),
     };
+
+    if let (Some(border), Some(color)) = (&settings.border, &settings.background) {
+        let block = sew_background(picture, settings, border, color, parked);
+        if let Some(last) = block.stitches.last() {
+            parked = point(f64::from(last.x), f64::from(last.y));
+            blocks.push(block);
+        }
+    }
 
     for (position, color) in settings.colors.iter().enumerate() {
         let (applique, mut waiting): (Vec<Job>, Vec<Job>) =
@@ -172,6 +184,55 @@ pub fn digitize(picture: Picture, settings: &Settings, cuts: Option<&Cuts>) -> V
     blocks
 }
 
+/// Fill the patch behind the design. The border covers the ends of the rows.
+fn sew_background(
+    picture: Picture,
+    settings: &Settings,
+    border: &BorderJob,
+    color: &ColorSettings,
+    from: Point,
+) -> Block {
+    let covered: Vec<bool> = (0..picture.labels.len())
+        .map(|i| {
+            let sewn = settings.colors.iter().find(|c| c.id == picture.labels[i]);
+            sewn.is_some_and(|color| {
+                let code = first_set([picture.stitch_types[i], color.stitch]);
+                // these two leave the middle of a shape bare
+                !matches!(StitchType::from_code(code), StitchType::Outline | StitchType::Applique)
+            })
+        })
+        .collect();
+
+    let mut needle = Needle::new(from);
+    for region in background::areas(&border.path, &covered, picture.width) {
+        let job = Job {
+            region,
+            stitch: StitchType::Fill,
+            spacing: row_spacing(settings, color.density),
+            // the design's own fills are slanted, so level rows keep them from sinking in
+            angle: color.angle.unwrap_or(0.0).to_radians(),
+            skip_edge: true,
+            is_lettering: false,
+        };
+        sew_fill(&mut needle, &job, settings, Texture::from_code(color.texture));
+    }
+    if needle.has_sewn() {
+        needle.tie_off();
+    }
+    Block { color: BACKGROUND_COLOR as u8, stitches: needle.stitches, ..Block::default() }
+}
+
+/// The first value that isn't zero.
+fn first_set(values: [u8; 2]) -> u8 {
+    values.into_iter().find(|&v| v != 0).unwrap_or(0)
+}
+
+/// Distance between rows for a density. Zero is the normal density.
+fn row_spacing(settings: &Settings, density: u8) -> f64 {
+    let density = if density == 0 { NORMAL_DENSITY } else { f64::from(density) };
+    (settings.spacing * NORMAL_DENSITY / density).max(2.5)
+}
+
 /// Every shape of one color, with its settings.
 fn jobs(
     picture: Picture,
@@ -181,7 +242,6 @@ fn jobs(
     color: &ColorSettings,
 ) -> Vec<Job> {
     let smallest = if color.id == settings.lettering { 8 } else { 30 };
-    let first_set = |values: [u8; 2]| values.into_iter().find(|&v| v != 0).unwrap_or(0);
 
     patches(picture.labels, picture.width, |label| label == color.id)
         .into_iter()
@@ -211,10 +271,6 @@ fn jobs(
                 }
             }
 
-            let density = match first_set([picture.densities[pixel], color.density]) {
-                0 => NORMAL_DENSITY,
-                density => f64::from(density),
-            };
             let chosen = match picture.angles[pixel] {
                 0 => color.angle.or(settings.angle),
                 angle => Some(f64::from(angle - 1) * 45.0),
@@ -231,9 +287,12 @@ fn jobs(
             };
             Job {
                 stitch,
-                spacing: (settings.spacing * NORMAL_DENSITY / density).max(2.5),
+                spacing: row_spacing(
+                    settings,
+                    first_set([picture.densities[pixel], color.density]),
+                ),
                 angle,
-                is_cut: whole.is_some(),
+                skip_edge: whole.is_some(),
                 is_lettering: color.id == settings.lettering,
                 region,
             }
@@ -317,7 +376,7 @@ fn sew_fill(needle: &mut Needle, job: &Job, settings: &Settings, texture: Textur
     }
     fill::sew(needle, region, rows, FILL_STITCH, texture, entry);
 
-    if settings.outline && region.stroke_mm > 0.8 && !job.is_cut {
+    if settings.outline && region.stroke_mm > 0.8 && !job.skip_edge {
         for outline in region.outlines() {
             let line = simplify(&loop_from_nearest(&outline, needle.position()), OUTLINE_TOLERANCE);
             needle.run_along(&route(region, needle.position(), line[0]), 25.0);
@@ -378,6 +437,7 @@ pub mod tests {
             outline: true,
             lettering: 100,
             border: None,
+            background: None,
         }
     }
 
@@ -472,6 +532,20 @@ pub mod tests {
         settings.colors[0].stitch = 4;
         let blocks = sew(&disc_with_bar(), 200, &settings);
         assert_eq!(blocks.iter().map(|b| b.stage).collect::<Vec<_>>(), [1, 2, 3, 0]);
+    }
+
+    #[test]
+    fn the_background_sews_after_the_fabric_lines_and_before_the_design() {
+        let labels = disc_with_bar();
+        let design: Vec<bool> = labels.iter().map(|&label| label >= 0).collect();
+        let shape = border::Shape::Circle;
+        let style = border::BorderStyle { shape, gap: 2.0, width: 4.0, corner_radius: 6.0 };
+        let path = border::plan(&design, 200, &style).unwrap();
+        let mut settings = settings(2);
+        settings.border = Some(BorderJob { path, spacing: 4.0, fabric_lines: true });
+        settings.background = Some(ColorSettings::default());
+        let colors: Vec<u8> = sew(&labels, 200, &settings).iter().map(|b| b.color).collect();
+        assert_eq!(colors, [102, 102, 103, 0, 1, 102]);
     }
 
     #[test]

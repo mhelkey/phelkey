@@ -6,11 +6,12 @@
 //!
 //! * `quantize` reduces a picture to thread colors.
 //! * `digitize` sews each color, choosing `satin` for strokes and `fill` for areas.
-//! * `border` adds a patch edge, and `hoops` splits designs too big for one hoop.
+//! * `border` adds a patch edge, `background` finds what to fill behind the design, and `hoops` splits designs too big for one hoop.
 //! * `raster`, `skeleton`, `travel`, `geometry` and `needle` are the tools they share.
 //!
 //! This file is the only one that knows about JavaScript.
 
+pub mod background;
 pub mod border;
 pub mod digitize;
 pub mod fill;

@@ -11,6 +11,7 @@ export const BARE = -1;
 export const LETTERING = 100;
 export const CROSSES = 101;
 export const BORDER = 102;
+export const BACKGROUND = 103;
 
 export const app = {
   name: 'design',
@@ -52,13 +53,16 @@ const defaultLettering = {
   stitch: 2,
 };
 const defaultBorder = { ...defaultSettings, rgb: [0, 0, 0], thread: 20, name: 'Black' };
+const defaultBackground = { ...defaultSettings, rgb: [240, 240, 240], thread: 29, name: 'White' };
 export const lettering = { ...defaultLettering };
 export const border = { ...defaultBorder };
+export const background = { ...defaultBackground };
 const crosses = { ...defaultSettings, rgb: [255, 120, 0], thread: 13, name: 'Alignment crosses' };
 
 export function colorOf(id) {
   if (id === LETTERING) return lettering;
   if (id === BORDER) return border;
+  if (id === BACKGROUND) return background;
   if (id === CROSSES) return crosses;
   return app.design.colors[id];
 }
@@ -69,6 +73,7 @@ export const hexOf = (color) =>
 export function resetSpecialColors() {
   Object.assign(lettering, defaultLettering);
   Object.assign(border, defaultBorder);
+  Object.assign(background, defaultBackground);
 }
 
 export const copyColor = (color) => ({ ...color, rgb: [...color.rgb] });

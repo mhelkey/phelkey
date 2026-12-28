@@ -4,7 +4,7 @@ import { $ } from './dom.js';
 import { build, cancelScheduledBuild, requestBorderFit } from './build.js';
 import { isDragging } from './pointer.js';
 import { readSettings, writeSettings } from './settings.js';
-import { app, border, copyColor, hoopCount, lettering } from './state.js';
+import { app, background, border, copyColor, hoopCount, lettering } from './state.js';
 
 let undoSteps = [];
 let redoSteps = [];
@@ -20,6 +20,7 @@ const snapshot = () => ({
   settings: settled,
   lettering: copyColor(lettering),
   border: copyColor(border),
+  background: copyColor(background),
   design: {
     ...app.design,
     labels: app.design.labels.slice(),
@@ -64,6 +65,7 @@ function step(from, to) {
   app.design = previous.design;
   Object.assign(lettering, previous.lettering);
   Object.assign(border, previous.border);
+  Object.assign(background, previous.background);
   if (previous.settings) writeSettings(previous.settings);
   app.selection = null;
   updateButtons();

@@ -7,7 +7,7 @@ import { showMode } from './files.js';
 import { forgetHistory } from './history.js';
 import { blankMaps, measurePicture } from './picture.js';
 import { readSettings, writeSettings } from './settings.js';
-import { app, border, isEmpty, lettering } from './state.js';
+import { app, background, border, isEmpty, lettering, resetSpecialColors } from './state.js';
 
 const STORAGE_KEY = 'png2pes';
 const APP_ID = 'png-to-pes';
@@ -24,6 +24,7 @@ export function packProject() {
     settings: readSettings(),
     lettering,
     border,
+    background,
     picture: app.picture?.canvas.toDataURL() ?? null,
     design,
   });
@@ -44,10 +45,14 @@ export async function openProject(text) {
   app.name = String(project.name);
   $('note').textContent = String(project.note);
   resetZoom();
-  $('borderShape').value = ''; // projects from before patch borders don't mention it
+  // older projects don't mention patches
+  $('borderShape').value = '';
+  $('fillPatch').checked = false;
+  resetSpecialColors();
   writeSettings(project.settings);
   Object.assign(lettering, project.lettering);
   Object.assign(border, project.border);
+  Object.assign(background, project.background);
 
   const maps = blankMaps();
   for (const map of MAPS) restore(project.design[map], maps[map]);

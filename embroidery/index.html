@@ -229,6 +229,8 @@
           <label for="borderRadius">Corner radius <output id="borderRadiusValue"></output></label>
           <input id="borderRadius" type="range" min="2" max="30" value="6">
         </div>
+        <label class="toggle"><input id="fillPatch" type="checkbox">Cover the fabric with thread</label>
+        <p id="fillPatchHelp" class="soft" hidden>Fills the patch behind the design, so any sturdy fabric will do. Pick its color in Sew order. Large solid shapes already hide the fabric, so it skips the area under them. This adds a lot of stitches: use firm stabilizer and test it first.</p>
         <label class="toggle"><input id="fabricLines" type="checkbox" checked>Sew fabric placement lines first</label>
         <ol id="borderStepsWithLines" class="steps">
           <li>Hoop only stabilizer. Heavy water-soluble stabilizer leaves the cleanest edge.</li>
@@ -287,7 +289,9 @@
       <h2>Export</h2>
       <button id="save" class="primary full-width" disabled>Save PES</button>
       <button id="template" class="full-width">Print actual-size template</button>
-      <button id="project" class="full-width">Save project to edit later</button>
+      <button id="project" class="full-width" title="Ctrl+S">Save project</button>
+      <button id="projectAs" class="full-width" title="Ctrl+Shift+S">Save project as…</button>
+      <p class="soft">A project keeps everything editable. Use Open image to load it again.</p>
       <p id="saveStatus" class="soft" role="status">Copy the .pes file to a USB stick for the machine.</p>
     </div>
 

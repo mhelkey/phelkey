@@ -12,8 +12,8 @@ import { blankDesign, flattenPicture } from './picture.js';
 import { autosave } from './project.js';
 import { clearDrop } from './pointer.js';
 import { showSelection } from './select.js';
-import { pictureLimits, updateLabels } from './settings.js';
-import { app, colorOf, isEmpty, LETTERING } from './state.js';
+import { hasBackground, pictureLimits, updateLabels } from './settings.js';
+import { app, BACKGROUND, colorOf, isEmpty, LETTERING } from './state.js';
 
 /** Goes up with every build, so a slow one can tell that it is out of date. */
 let latestBuild = 0;
@@ -102,11 +102,12 @@ function updateLetteringInOrder() {
 
 function engineSettings(colors, borderPath) {
   const degrees = (value) => (value === '' || value === 'auto' ? undefined : Number(value));
+  const settingsOf = (id) => {
+    const { stitch, texture, density, angle } = colorOf(id);
+    return { id, stitch, texture, density, angle: degrees(angle) };
+  };
   return {
-    colors: colors.map((id) => {
-      const { stitch, texture, density, angle } = colorOf(id);
-      return { id, stitch, texture, density, angle: degrees(angle) };
-    }),
+    colors: colors.map(settingsOf),
     spacing: numberOf('rowSpacing') / 10,
     pull: numberOf('pull'),
     angle: degrees($('angle').value),
@@ -114,6 +115,7 @@ function engineSettings(colors, borderPath) {
     outline: $('fillEdge').checked,
     lettering: LETTERING,
     border: borderPath ? borderJob(borderPath) : undefined,
+    background: borderPath && hasBackground() ? settingsOf(BACKGROUND) : undefined,
   };
 }
 
@@ -157,7 +159,7 @@ export function showStitches(blocks, warning = '') {
   });
   $('save').disabled = !blocks.length || !fits || app.viewing;
   showEmptyHoop();
-  $('clear').disabled = $('project').disabled = isEmpty();
+  $('clear').disabled = $('project').disabled = $('projectAs').disabled = isEmpty();
   if (isEmpty()) say('');
   else if (!blocks.length) say('Nothing to stitch. Tick a color, or turn off Remove background.');
   else if (fits || (app.borderTooBig && !app.viewing)) say(warning);

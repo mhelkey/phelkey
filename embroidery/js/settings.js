@@ -1,14 +1,14 @@
 // The controls in the settings panel: reading, writing and labelling them.
 
 import { $, numberOf } from './dom.js';
-import { app, border, HOOP, hoopCount, PIXELS_PER_MM } from './state.js';
+import { app, background, border, HOOP, hoopCount, PIXELS_PER_MM } from './state.js';
 
 /** Every control that is saved with a project and covered by undo. */
 const CONTROLS = [
   'hoopsAcross', 'hoopsDown',
   'autoColors', 'colorCount', 'pictureWidth', 'removeBackground', 'rotate', 'moveY', 'moveX',
   'text', 'font', 'textHeight', 'textX', 'textY', 'textCurve', 'textOnly',
-  'borderShape', 'borderWidth', 'borderGap', 'borderRadius', 'fabricLines',
+  'borderShape', 'borderWidth', 'borderGap', 'borderRadius', 'fabricLines', 'fillPatch',
   'fabric', 'rowSpacing', 'pull', 'angle', 'underlay', 'fillEdge',
 ];
 
@@ -101,6 +101,8 @@ export function applyHoopLayout(across = numberOf('hoopsAcross'), down = numberO
 
 export const hasBorder = () => $('borderShape').value !== '' && border.on && hoopCount() === 1;
 
+export const hasBackground = () => hasBorder() && $('fillPatch').checked && background.on;
+
 /** Shape of the picture and the largest width that fits the hoop, in mm. */
 export function pictureLimits() {
   const square = { width: 1, height: 1 };
@@ -160,6 +162,7 @@ export function updateLabels() {
   $('borderNeedsOneHoop').hidden = isSingle;
   $('borderOptions').hidden = !shape || !isSingle;
   $('borderRadiusRow').hidden = shape !== 'rect';
+  $('fillPatchHelp').hidden = !$('fillPatch').checked;
   $('borderStepsWithLines').hidden = !$('fabricLines').checked;
   $('borderStepsPlain').hidden = $('fabricLines').checked;
 }

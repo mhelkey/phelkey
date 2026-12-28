@@ -1,9 +1,8 @@
-// Saving PES files and projects, and printing templates.
+// Saving PES files and printing templates.
 
 import { $, make, makeCanvas } from './dom.js';
 import { boundsOf, listHoops } from './build.js';
 import { threads, writePes } from './engine.js';
-import { packProject } from './project.js';
 import { app, colorOf, HOOP, UNITS_PER_PIXEL } from './state.js';
 import { zip } from './zip.js';
 
@@ -31,9 +30,9 @@ function savePes() {
     const file = { name: `${app.name}.pes`, data: makePes(app.blocks, app.name) };
     if (isInClaude) {
       // Claude can't save .pes files directly
-      save(`${app.name}.zip`, zip([file]), 'Saved. Unzip it, then copy the .pes file to a USB stick for the machine.');
+      download(`${app.name}.zip`, zip([file]), 'Saved. Unzip it, then copy the .pes file to a USB stick for the machine.');
     } else {
-      save(file.name, new Blob([file.data]), 'Saved. Copy the .pes file to a USB stick for the machine.');
+      download(file.name, new Blob([file.data]), 'Saved. Copy the .pes file to a USB stick for the machine.');
     }
     return;
   }
@@ -41,22 +40,14 @@ function savePes() {
     name: `${number}-${app.name}.pes`,
     data: makePes(blocks, number + app.name),
   }));
-  save(`${app.name}-hoops.zip`, zip(files), 'Saved. Unzip it and sew the files in number order.');
-}
-
-function saveProject() {
-  save(
-    `${app.name}-project.json`,
-    new Blob([packProject()]),
-    'Project saved. Use Open image to load it again.',
-  );
+  download(`${app.name}-hoops.zip`, zip(files), 'Saved. Unzip it and sew the files in number order.');
 }
 
 /** Inside claude.ai, pages can only save files through Claude. */
-const isInClaude = Boolean(window.claude?.use);
+export const isInClaude = Boolean(window.claude?.use);
 let claudeDownloads = null;
 
-async function save(name, blob, message) {
+export async function download(name, blob, message) {
   const status = $('saveStatus');
   if (!isInClaude) {
     const url = URL.createObjectURL(blob);
@@ -149,7 +140,6 @@ function drawTemplate(hoop, blocks) {
 
 export async function setUpExport() {
   $('save').onclick = savePes;
-  $('project').onclick = saveProject;
   $('template').onclick = printTemplates;
   if (isInClaude) claudeDownloads = await window.claude.use('downloads');
 }
