@@ -3,8 +3,12 @@
 
     python3 run.py                    compare with baseline.json, exit 1 if anything got worse
     python3 run.py --update           accept the current results as the new baseline
-    python3 run.py --extra FOLDER     also run private pictures (never saved to the baseline)
+    python3 run.py --compare          picture, before and after for every picture at its default
+                                      size, as comparison.png. Before is the last commit;
+                                      name another one with --compare COMMIT
     python3 run.py --site FOLDER      test another copy of the repository
+
+Pictures in private/ are run too, but not saved to the baseline or uploaded.
 
 Then LOOK at results/sheet.png: picture on the left, thread on the right. The numbers miss
 things that are obvious to the eye. Needs Pillow and Chrome (set CHROME if it isn't found).
@@ -19,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import uuid
@@ -32,6 +37,7 @@ HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
 BASELINE = HERE / "baseline.json"
 WIDTHS = [60, 90, 126]  # mm: small, medium, the whole hoop
+DEFAULT_WIDTH = 126  # what the page picks for a new picture; it caps tall ones
 AT_ONCE = 4
 TIMEOUT = 100
 
@@ -99,7 +105,7 @@ class Browser:
             shutil.rmtree(self.profiles, ignore_errors=True)
 
 
-def sew(browser, site, picture):
+def sew(browser, site, picture, widths=WIDTHS):
     """Open one picture in the page and wait for its measurements."""
     report, done = {}, threading.Event()
 
@@ -107,7 +113,7 @@ def sew(browser, site, picture):
         def do_GET(self):
             path = self.path.split("?")[0]
             if path == "/benchmark/job":
-                body, kind = json.dumps({"picture": picture.name, "widths": WIDTHS}).encode(), "a.json"
+                body, kind = json.dumps({"picture": picture.name, "widths": widths}).encode(), "a.json"
             elif path == "/benchmark/picture":
                 body, kind = picture.read_bytes(), picture.name
             elif path == "/benchmark/measure.js":
@@ -126,7 +132,10 @@ def sew(browser, site, picture):
             self.send_response(200)
             self.send_header("Content-Type", mimetypes.guess_type(kind)[0] or "text/plain")
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # the browser was closed: its measurements are already in
 
         def do_POST(self):
             report.update(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
@@ -139,7 +148,8 @@ def sew(browser, site, picture):
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    process = browser.open(f"http://localhost:{server.server_port}/embroidery/", picture.stem)
+    process = browser.open(f"http://localhost:{server.server_port}/embroidery/",
+                           f"{picture.stem}-{server.server_port}")
     finished = done.wait(TIMEOUT)
     process.terminate()
     server.shutdown()
@@ -162,13 +172,64 @@ def draw_sheet(reports):
                       f"weight {numbers['weight']}   uneven {numbers['uneven']}   "
                       f"dense {numbers['denseSpots']}", fill="white")
             for place, key in enumerate(("source", "thread")):
-                data = base64.b64decode(result[key].split(",")[1])
-                image = Image.open(io.BytesIO(data)).convert("RGBA")
-                paper = Image.new("RGBA", image.size, "#e9ecf1")
-                paper.alpha_composite(image)
-                paper = paper.convert("RGB").resize((WIDE - 4, HIGH), Image.LANCZOS)
-                sheet.paste(paper, (left + place * WIDE, top + LABEL))
+                sheet.paste(on_fabric(result[key], (WIDE - 4, HIGH)),
+                            (left + place * WIDE, top + LABEL))
     sheet.save(RESULTS / "sheet.png")
+
+
+def on_fabric(data_url, size):
+    image = Image.open(io.BytesIO(base64.b64decode(data_url.split(",")[1]))).convert("RGBA")
+    fabric = Image.new("RGBA", image.size, "#e9ecf1")
+    fabric.alpha_composite(image)
+    return fabric.convert("RGB").resize(size, Image.LANCZOS)
+
+
+def compare(browser, pictures, public, commit):
+    """Sew every picture with the old and the new engine, and show them side by side."""
+    repository = HERE.parent.parent
+    with tempfile.TemporaryDirectory() as folder:
+        old_site = Path(folder).resolve()
+        archive = subprocess.run(["git", "-C", repository, "archive", commit, "embroidery"],
+                                 capture_output=True, check=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(archive)) as files:
+            files.extractall(old_site, filter="data")
+        jobs = [(site, picture) for picture in pictures for site in (old_site, repository)]
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            found = list(pool.map(lambda job: sew(browser, *job, [DEFAULT_WIDTH]), jobs))
+    results = [report["results"].get(str(DEFAULT_WIDTH)) for report in found]
+    pairs = {picture.stem: (results[2 * i], results[2 * i + 1])
+             for i, picture in enumerate(pictures)}
+    draw_comparison(pairs, RESULTS / "comparison.png")
+    draw_comparison({name: pair for name, pair in pairs.items() if name in public},
+                    HERE / "comparison.png")
+    print(f"Look at {RESULTS / 'comparison.png'}\n"
+          f"Commit {HERE / 'comparison.png'}, which leaves out the private pictures.")
+    failed = [name for name, pair in pairs.items() if None in pair]
+    if failed:
+        sys.exit("No result for " + ", ".join(failed))
+
+
+def draw_comparison(pairs, file):
+    """Two pictures per row, each as: picture, before, after."""
+    WIDE, HIGH, LABEL, GAP = 325, 450, 40, 16
+    rows = -(-len(pairs) // 2)
+    sheet = Image.new("RGB", (2 * 3 * WIDE + GAP, rows * (HIGH + LABEL)), "#333")
+    draw = ImageDraw.Draw(sheet)
+    for i, (name, (old, new)) in enumerate(pairs.items()):
+        left, top = i % 2 * (3 * WIDE + GAP), i // 2 * (HIGH + LABEL)
+        views = [(name, new or old, "source"), ("BEFORE", old, "thread"), ("AFTER", new, "thread")]
+        for place, (title, result, key) in enumerate(views):
+            at = left + place * WIDE
+            if not result:
+                draw.text((at + 6, top + 4), f"{title}: failed", fill="#ff8080")
+                continue
+            sheet.paste(on_fabric(result[key], (WIDE - 4, HIGH - 4)), (at, top + LABEL))
+            draw.text((at + 6, top + 4), title, fill="white")
+            if key == "thread":
+                n = result["numbers"]
+                draw.text((at + 6, top + 20), f"{n['stitches']} stitches  {n['denseSpots']} dense  "
+                          f"{n['jumps']} jumps  weight {n['weight']}", fill="#ccc")
+    sheet.save(file, optimize=True)
 
 
 def got_worse(new, old):
@@ -185,17 +246,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--update", action="store_true")
-    parser.add_argument("--extra", type=Path)
+    parser.add_argument("--compare", nargs="?", const="HEAD", metavar="COMMIT")
+    parser.add_argument("--extra", type=Path, default=HERE / "private",
+                        help="folder with pictures to run but not save to the baseline")
     parser.add_argument("--site", type=Path, default=HERE.parent.parent)
     options = parser.parse_args()
 
     pictures = sorted((HERE / "pictures").iterdir())
     public = {picture.stem for picture in pictures}
-    if options.extra:
+    if options.extra.is_dir():
         pictures += sorted(p for p in options.extra.iterdir() if p.is_file())
     RESULTS.mkdir(exist_ok=True)
     browser = Browser()
     try:
+        if options.compare:
+            compare(browser, pictures, public, options.compare)
+            return
         with ThreadPoolExecutor(AT_ONCE) as pool:
             site = options.site.resolve()
             found = pool.map(lambda picture: sew(browser, site, picture), pictures)

@@ -28,7 +28,9 @@ export const plainName = (name) =>
 
 export async function useProjectFile(handle) {
   file = handle ? { handle, lastModified: (await handle.getFile()).lastModified } : null;
-  $('project').textContent = file ? `Save project (${handle.name})` : 'Save project';
+  // without a file yet, saving asks for a name anyway, so one button is enough
+  $('project').textContent = file ? `Save to ${handle.name}` : 'Save project as…';
+  $('projectAs').hidden = !file;
 }
 
 const nameProject = (fileName) => (app.name = plainName(fileName).replace(/-project$/, '') || 'design');
@@ -44,7 +46,7 @@ async function trySaving(save) {
   } catch (error) {
     if (error.name === 'AbortError') return; // closed the save window
     console.error(error);
-    report('The project could not be saved. Try Save project as.');
+    report('The project could not be saved. Try saving it as a new file.');
   } finally {
     isSaving = false;
   }

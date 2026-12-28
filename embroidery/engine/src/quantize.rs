@@ -266,6 +266,19 @@ fn merge_blurry_colors(labels: Vec<i8>, width: usize, paper: i8, centers: &[[f64
         (0..centers.len()).filter(|&c| beside[c]).for_each(|c| touching[color][c] += 1);
     }
     let from_paper = |c: i8| color_gap(centers[c as usize], centers[paper as usize]);
+    // the paler part of a blurry edge belongs to the paper (gaps are squared distances)
+    let is_pale = |color: i8, ink: i8| from_paper(color) < 0.4 * 0.4 * from_paper(ink);
+    // In a drawing with a single ink, paler lines are the same ink fading out.
+    let is_faded = |color: i8, ink: i8| {
+        /// Stricter than for blurry edges, or dark blue would pass for faded black.
+        const SAME_INK: f64 = 0.12;
+        blend_error(color, paper, ink, centers).is_some_and(|error| error < SAME_INK)
+    };
+    let ink = colors
+        .clone()
+        .max_by(|&a, &b| from_paper(a).total_cmp(&from_paper(b)))
+        .filter(|&ink| colors.clone().all(|c| c == paper || c == ink || is_faded(c, ink)));
+    let mut fades = vec![false; centers.len()];
     for color in colors.clone().filter(|&c| c != paper) {
         let is_real = |ink: &i8| {
             let touches = touching[color as usize][*ink as usize] as f64;
@@ -273,12 +286,13 @@ fn merge_blurry_colors(labels: Vec<i8>, width: usize, paper: i8, centers: &[[f64
                 && is_blend(color, paper, *ink, centers)
                 && touches > counts[color as usize] as f64 * MOSTLY
         };
-        let ink =
+        let real =
             colors.clone().filter(is_real).max_by(|&a, &b| from_paper(a).total_cmp(&from_paper(b)));
-        if let Some(ink) = ink {
-            // the paler half of the edge goes to the paper (gaps are squared distances)
-            let is_pale = from_paper(color) < 0.4 * 0.4 * from_paper(ink);
-            becomes[color as usize] = if is_pale { paper } else { ink };
+        if let Some(real) = real {
+            becomes[color as usize] = if is_pale(color, real) { paper } else { real };
+        } else if let Some(ink) = ink.filter(|_| average_width(&labels, width, color) < THIN) {
+            becomes[color as usize] = ink;
+            fades[color as usize] = true;
         }
     }
     // a color may have joined one that is blurry itself
@@ -288,7 +302,19 @@ fn merge_blurry_colors(labels: Vec<i8>, width: usize, paper: i8, centers: &[[f64
         }
         color
     };
-    labels.into_iter().map(|label| if label < 0 { label } else { settle(label) }).collect()
+    let is_edge = |i: usize| {
+        all_neighbors(i, width, labels.len()).any(|j| {
+            let ink = labels[j];
+            ink >= 0 && ink != paper && is_pale(labels[i], ink)
+        })
+    };
+    (0..labels.len())
+        .map(|i| match labels[i] {
+            label if label < 0 => label,
+            label if fades[label as usize] && is_edge(i) => paper,
+            label => settle(label),
+        })
+        .collect()
 }
 
 /// Where a thin line looks faded, because it falls between two pixels, give it the
@@ -439,8 +465,12 @@ fn is_blurry_edge(label: i8, beside: &HashMap<i8, usize>, centers: &[[f64; 3]]) 
 
 /// Is this color about what you get by mixing the two others?
 fn is_blend(label: i8, a: i8, b: i8, centers: &[[f64; 3]]) -> bool {
-    /// How far off the straight blend a color may be, as a share of the distance.
-    const LOOSENESS: f64 = 0.35;
+    blend_error(label, a, b, centers).is_some_and(|error| error < 0.35)
+}
+
+/// How far a color is off the straight blend of two others, as a share of the distance between
+/// them. `None` if it isn't in between.
+fn blend_error(label: i8, a: i8, b: i8, centers: &[[f64; 3]]) -> Option<f64> {
     let [color, a, b] = [label, a, b].map(|l| centers[l as usize]);
     let minus = |p: [f64; 3], q: [f64; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
     let dot = |p: [f64; 3], q: [f64; 3]| p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
@@ -448,7 +478,7 @@ fn is_blend(label: i8, a: i8, b: i8, centers: &[[f64; 3]]) -> bool {
     let length = dot(across, across);
     let share = dot(along, across) / length;
     let off = dot(along, along) - share * share * length;
-    (0.0..=1.0).contains(&share) && off < LOOSENESS * LOOSENESS * length
+    (0.0..=1.0).contains(&share).then(|| (off.max(0.0) / length).sqrt())
 }
 
 /// On a clear background, the commonest color takes the place of the paper: thin strips
@@ -602,6 +632,41 @@ mod tests {
         let flat = quantize(&pixels, size, size, None, true);
         assert_eq!(flat.colors.len(), 2);
         assert_ne!(flat.labels[75 * size + 75], BARE);
+    }
+
+    #[test]
+    fn a_line_that_fades_out_keeps_its_color() {
+        const WIDTH: usize = 200;
+        // black with gray edges, then only gray
+        let mut pixels = Vec::new();
+        for i in 0..WIDTH * 100 {
+            let (x, y) = (i % WIDTH, i / WIDTH);
+            let gray = match (y, x) {
+                (49..=51, 10..=110) => 20,
+                (48 | 52, 10..=110) | (49..=51, 111..=190) => 130,
+                _ => 255,
+            };
+            pixels.extend([gray, gray, gray, 255]);
+        }
+        let flat = quantize(&pixels, WIDTH, 100, None, true);
+        assert_eq!(flat.colors.len(), 1);
+        assert!((12..188).all(|x| flat.labels[50 * WIDTH + x] == 0));
+    }
+
+    #[test]
+    fn dark_blue_is_not_faded_black() {
+        // two lines on white
+        let mut pixels = Vec::new();
+        for i in 0..200 * 100 {
+            let color = match (i / 200, i % 200) {
+                (30..=34, 10..=190) => [0, 0, 0],
+                (60..=64, 10..=190) => [42, 98, 196],
+                _ => [255, 255, 255],
+            };
+            pixels.extend(color);
+            pixels.push(255);
+        }
+        assert_eq!(quantize(&pixels, 200, 100, None, true).colors.len(), 2);
     }
 
     #[test]

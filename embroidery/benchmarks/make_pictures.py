@@ -1,7 +1,7 @@
 """Draws the benchmark pictures. Needs Pillow. Run it only to add or change one.
 
 They are our own drawings, because this repository is public: don't add real logos or
-stock art here. Test those with `run.py --extra some/private/folder`.
+stock art here. Put those in `private/`, which stays on this computer.
 """
 
 import math
@@ -190,6 +190,34 @@ def clear_lines():
     save(image, "clear-lines.png")
 
 
+def fading_lines():
+    """One-line faces: strokes that go from heavy to hairline, and from black to pale gray."""
+    image, draw = canvas("white")
+
+    def brush(points, widths, grays):
+        """A stroke that changes evenly along its length."""
+        line = curve(points)
+        for i, (start, end) in enumerate(zip(line, line[1:])):
+            t = i / len(line)
+            gray = round(grays[0] + (grays[1] - grays[0]) * t)
+            stroke(draw, [start, end], (gray, gray, gray), widths[0] + (widths[1] - widths[0]) * t)
+
+    # a face looking right, and one looking left
+    brush([(820, 260), (980, 520), (960, 760), (1130, 1010), (1040, 1090), (1090, 1190), (1010, 1280),
+           (1060, 1420), (960, 1560), (640, 1540), (420, 1300)], (19, 19), (20, 20))
+    brush([(820, 260), (640, 640), (360, 980), (250, 1200), (420, 1300)], (19, 14), (20, 20))
+    brush([(1720, 330), (1500, 620), (1420, 900), (1220, 1080), (1300, 1180), (1230, 1290),
+           (1330, 1400), (1280, 1560), (1500, 1680), (1900, 1500)], (8, 19), (110, 20))
+    brush([(1720, 330), (1760, 700), (1900, 1050), (2060, 1300)], (8, 6), (110, 200))
+    # eyes
+    brush([(560, 860), (700, 780), (850, 850), (700, 900), (560, 860)], (16, 12), (20, 40))
+    brush([(1560, 860), (1680, 780), (1800, 850)], (10, 14), (60, 30))
+    # shoulders, trailing off
+    brush([(420, 1540), (220, 1700), (420, 1980), (900, 2040), (1250, 1960)], (12, 6), (50, 200))
+    brush([(1900, 1500), (1980, 1750), (1700, 2050), (1450, 2250)], (17, 8), (20, 90))
+    save(image, "fading-lines.png")
+
+
 def soft_photo():
     """Smooth color changes, like a photo. There are no lines to find here."""
     side = SIZE // SHRINK
@@ -205,5 +233,5 @@ def soft_photo():
 if __name__ == "__main__":
     HERE.mkdir(exist_ok=True)
     for draw_picture in (flowers, team_logo, cartoon, two_inks, pencil, dark_badge,
-                         clear_lines, soft_photo):
+                         clear_lines, fading_lines, soft_photo):
         draw_picture()

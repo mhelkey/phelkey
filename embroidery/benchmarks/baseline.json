@@ -2,34 +2,34 @@
  "cartoon": {
   "60": {
    "missing": 0,
-   "extra": 2.5,
-   "weight": 1.05,
-   "uneven": 0.3,
+   "extra": 2.3,
+   "weight": 1.02,
+   "uneven": 0.25,
    "denseSpots": 0,
    "mostLayers": 0,
-   "stitches": 4778,
+   "stitches": 4222,
    "jumps": 4,
    "colors": 4
   },
   "90": {
    "missing": 0,
-   "extra": 2.7,
-   "weight": 1.05,
+   "extra": 2.5,
+   "weight": 1.03,
    "uneven": 0.71,
    "denseSpots": 0,
    "mostLayers": 0,
-   "stitches": 9723,
+   "stitches": 9178,
    "jumps": 4,
    "colors": 4
   },
   "126": {
    "missing": 0,
-   "extra": 2.7,
+   "extra": 2.6,
    "weight": 1.04,
    "uneven": 0.68,
-   "denseSpots": 1,
-   "mostLayers": 4,
-   "stitches": 17261,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 16889,
    "jumps": 4,
    "colors": 4
   }
@@ -94,47 +94,82 @@
   },
   "126": {
    "missing": 0,
-   "extra": 83,
-   "weight": 6.85,
-   "uneven": 3.6,
+   "extra": 83.5,
+   "weight": 6.8,
+   "uneven": 3.61,
    "denseSpots": 0,
    "mostLayers": 0,
-   "stitches": 17138,
+   "stitches": 16347,
    "jumps": 1,
    "colors": 3
   }
  },
- "flowers": {
+ "fading-lines": {
   "60": {
    "missing": 0.8,
-   "extra": 0.8,
-   "weight": 1.25,
-   "uneven": 0.25,
+   "extra": 0.5,
+   "weight": 1.02,
+   "uneven": 0.34,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 677,
+   "jumps": 3,
+   "colors": 1
+  },
+  "90": {
+   "missing": 0.9,
+   "extra": 0.1,
+   "weight": 0.9,
+   "uneven": 0.22,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 865,
+   "jumps": 3,
+   "colors": 1
+  },
+  "126": {
+   "missing": 0.4,
+   "extra": 0,
+   "weight": 0.99,
+   "uneven": 0.23,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 2322,
+   "jumps": 3,
+   "colors": 1
+  }
+ },
+ "flowers": {
+  "60": {
+   "missing": 0.4,
+   "extra": 0.5,
+   "weight": 1.18,
+   "uneven": 0.16,
    "denseSpots": 9,
-   "mostLayers": 5.6,
-   "stitches": 2023,
+   "mostLayers": 6.2,
+   "stitches": 1912,
    "jumps": 0,
    "colors": 1
   },
   "90": {
    "missing": 0.6,
-   "extra": 0.4,
-   "weight": 0.98,
-   "uneven": 0.16,
+   "extra": 0.2,
+   "weight": 0.96,
+   "uneven": 0.15,
    "denseSpots": 15,
    "mostLayers": 7.2,
-   "stitches": 3106,
+   "stitches": 3072,
    "jumps": 0,
    "colors": 1
   },
   "126": {
    "missing": 0.6,
-   "extra": 0.2,
-   "weight": 0.9,
-   "uneven": 0.13,
-   "denseSpots": 1,
-   "mostLayers": 4,
-   "stitches": 4645,
+   "extra": 0.1,
+   "weight": 0.89,
+   "uneven": 0.12,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 4565,
    "jumps": 32,
    "colors": 1
   }
@@ -215,9 +250,9 @@
    "extra": 0.3,
    "weight": 1.05,
    "uneven": 0.13,
-   "denseSpots": 5,
+   "denseSpots": 3,
    "mostLayers": 4.2,
-   "stitches": 7970,
+   "stitches": 7530,
    "jumps": 15,
    "colors": 3
   },
@@ -226,9 +261,9 @@
    "extra": 0.2,
    "weight": 1.03,
    "uneven": 0.16,
-   "denseSpots": 10,
+   "denseSpots": 7,
    "mostLayers": 4.6,
-   "stitches": 13242,
+   "stitches": 12644,
    "jumps": 15,
    "colors": 3
   },
@@ -237,9 +272,9 @@
    "extra": 0.1,
    "weight": 1.02,
    "uneven": 0.16,
-   "denseSpots": 5,
+   "denseSpots": 4,
    "mostLayers": 4.4,
-   "stitches": 21887,
+   "stitches": 21700,
    "jumps": 15,
    "colors": 3
   }
@@ -247,34 +282,34 @@
  "two-inks": {
   "60": {
    "missing": 0,
-   "extra": 0.1,
-   "weight": 1.18,
-   "uneven": 0.09,
+   "extra": 0,
+   "weight": 1.16,
+   "uneven": 0.08,
    "denseSpots": 0,
    "mostLayers": 0,
-   "stitches": 826,
+   "stitches": 804,
    "jumps": 6,
    "colors": 2
   },
   "90": {
-   "missing": 0,
-   "extra": 0.2,
-   "weight": 0.99,
-   "uneven": 0.09,
+   "missing": 0.1,
+   "extra": 0,
+   "weight": 0.97,
+   "uneven": 0.07,
    "denseSpots": 0,
    "mostLayers": 0,
-   "stitches": 1245,
+   "stitches": 1224,
    "jumps": 5,
    "colors": 2
   },
   "126": {
-   "missing": 0,
-   "extra": 0.1,
-   "weight": 0.94,
+   "missing": 0.2,
+   "extra": 0,
+   "weight": 0.92,
    "uneven": 0.08,
    "denseSpots": 0,
    "mostLayers": 0,
-   "stitches": 1687,
+   "stitches": 1631,
    "jumps": 5,
    "colors": 2
   }

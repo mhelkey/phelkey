@@ -124,8 +124,8 @@ impl SatinPlan {
         forced: bool,
         thin_runs: bool,
     ) -> Option<SatinPlan> {
-        /// Satin comes out about 0.4 mm wider than the drawing.
-        const THINNEST_SATIN: f64 = 9.0;
+        /// Narrower satin is lumpy, and comes out much heavier than the drawing.
+        const THINNEST_SATIN: f64 = 13.0;
         let depth = depth_map(region);
         if !forced && !suits(region, &depth) {
             return None;
@@ -170,9 +170,10 @@ impl SatinPlan {
                     line.reverse();
                 }
                 let center_line = resample(&line, spacing / 2.0);
-                let rungs = ruler.rungs(&center_line);
                 let width = ruler.typical_width(&center_line);
                 let is_thin = thin_runs && width < THINNEST_SATIN;
+                let trim = if thin_runs { trim_for_thread(width) } else { 0.0 };
+                let rungs = ruler.rungs(&center_line, trim);
                 Stroke {
                     from: edge.from,
                     to: edge.to,
@@ -323,6 +324,8 @@ impl SatinPlan {
     ) {
         const RUNNING_STITCH: f64 = 18.0;
         const LONGEST_SATIN: f64 = 75.0;
+        /// Two strands side by side leave a gap in lines wider than this.
+        const WIDEST_PAIR: f64 = 9.0;
         prepare(needle, junction);
         for s in self.junctions[junction].strokes.clone() {
             if self.strokes[s].sewn {
@@ -341,8 +344,8 @@ impl SatinPlan {
             let every = (RUNNING_STITCH / step).round().max(1.0) as usize;
             // on thin lines, out and back run side by side to match the drawn width
             let is_thin = self.strokes[s].is_thin;
-            let aside =
-                if is_thin { ((self.strokes[s].width - THREAD) / 2.0).max(0.0) } else { 0.0 };
+            let width = self.strokes[s].width;
+            let aside = if is_thin { ((width - THREAD) / 2.0).max(0.0) } else { 0.0 };
             needle.run(center_line[0], 60.0);
             run_beside(needle, &center_line, every, aside);
 
@@ -352,6 +355,13 @@ impl SatinPlan {
             if is_thin {
                 center_line.reverse();
                 run_beside(needle, &center_line, every, aside);
+                if width > WIDEST_PAIR {
+                    // two more strands, evenly spaced between the outer ones
+                    for _ in 0..2 {
+                        center_line.reverse();
+                        run_beside(needle, &center_line, every, aside / 3.0);
+                    }
+                }
                 continue;
             }
             for (i, rung) in rungs.iter().rev().enumerate() {
@@ -364,6 +374,15 @@ impl SatinPlan {
             }
         }
     }
+}
+
+/// How much to take off each side of a stroke because the thread itself has a width. This matters
+/// less and less on wider strokes, which need the extra to cover the edges of their neighbours.
+fn trim_for_thread(width: f64) -> f64 {
+    const FULL_BELOW: f64 = 13.0;
+    const NONE_ABOVE: f64 = 25.0;
+    let share = (NONE_ABOVE - width) / (NONE_ABOVE - FULL_BELOW);
+    share.clamp(0.0, 1.0) * THREAD * 0.75
 }
 
 /// Running stitch to the end of a line, a little to one side of it. The ends stay on it.
@@ -437,7 +456,8 @@ impl Ruler<'_> {
         widths[widths.len() / 2]
     }
 
-    fn rungs(&self, center_line: &[Point]) -> Vec<Rung> {
+    /// Satin stitches across a stroke, `trim` shorter at both ends than usual.
+    fn rungs(&self, center_line: &[Point], trim: f64) -> Vec<Rung> {
         const SMOOTHING: usize = 3;
         const NARROWEST: f64 = 4.0;
         let last = center_line.len() - 1;
@@ -458,7 +478,7 @@ impl Ruler<'_> {
                 let nearby = &measured[i.saturating_sub(SMOOTHING)..=(i + SMOOTHING).min(last)];
                 let reach = |side: usize| {
                     let sum: f64 = nearby.iter().map(|(_, reach)| reach[side]).sum();
-                    (sum / nearby.len() as f64).max(NARROWEST) + self.pull
+                    (sum / nearby.len() as f64).max(NARROWEST) + self.pull - trim
                 };
                 let across = measured[i].0;
                 [center_line[i] + across * reach(0), center_line[i] - across * reach(1)]

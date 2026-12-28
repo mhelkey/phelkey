@@ -484,11 +484,11 @@ pub mod tests {
 
     #[test]
     fn lines_around_a_solid_spot_are_satin() {
-        // a 12 mm spot with a cross of 1 mm lines through it, 60 mm long
+        // a 12 mm spot with a cross of 1.6 mm lines through it, 60 mm long
         let labels: Vec<i8> = (0..320 * 320)
             .map(|i| {
                 let (x, y) = (f64::from(i % 320) - 160.0, f64::from(i / 320) - 160.0);
-                let on_line = x.abs().min(y.abs()) < 2.5 && x.abs().max(y.abs()) < 150.0;
+                let on_line = x.abs().min(y.abs()) < 4.0 && x.abs().max(y.abs()) < 150.0;
                 if on_line || x.hypot(y) < 20.0 {
                     0
                 } else {
@@ -524,6 +524,25 @@ pub mod tests {
         assert!(height(&settings) <= 5);
         settings.colors[0].stitch = 2;
         assert!(height(&settings) >= 8);
+    }
+
+    #[test]
+    fn heavier_lines_are_sewn_only_a_little_wider() {
+        let sewn_width = |pixels: usize| {
+            let labels: Vec<i8> = (0..200 * 100)
+                .map(|i| {
+                    let on_line = (40..40 + pixels).contains(&(i / 200));
+                    i8::from(on_line && (20..180).contains(&(i % 200))) - 1
+                })
+                .collect();
+            let blocks = sew(&labels, 200, &settings(1));
+            let ys =
+                || blocks[0].stitches.iter().filter(|s| (100..300).contains(&s.x)).map(|s| s.y);
+            ys().max().unwrap() - ys().min().unwrap()
+        };
+        let widths: Vec<i32> = (3..=10).map(sewn_width).collect();
+        // each step adds 0.2 mm to the drawing
+        assert!(widths.windows(2).all(|w| (0..=5).contains(&(w[1] - w[0]))), "{widths:?}");
     }
 
     #[test]
