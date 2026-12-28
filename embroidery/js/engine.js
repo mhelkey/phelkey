@@ -1,14 +1,15 @@
 // The stitch engine: Rust compiled to WebAssembly. The slow parts run in a worker.
 
-import load, {
+import {
   nearestThread as nearest,
   planBorder,
   readPes,
   threadList,
   writePes,
 } from '../engine-wasm/stitch_engine.js';
+import { loadEngine } from './load-engine.js';
 
-await load();
+await loadEngine();
 
 export { planBorder, readPes, writePes };
 

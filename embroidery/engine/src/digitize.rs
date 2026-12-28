@@ -124,6 +124,7 @@ struct Job {
     /// Radians.
     angle: f64,
     is_cut: bool,
+    is_lettering: bool,
 }
 
 pub fn digitize(picture: Picture, settings: &Settings, cuts: Option<&Cuts>) -> Vec<Block> {
@@ -233,6 +234,7 @@ fn jobs(
                 spacing: (settings.spacing * NORMAL_DENSITY / density).max(2.5),
                 angle,
                 is_cut: whole.is_some(),
+                is_lettering: color.id == settings.lettering,
                 region,
             }
         })
@@ -260,7 +262,9 @@ fn sew_job(needle: &mut Needle, job: &Job, settings: &Settings, texture: Texture
     }
     if matches!(job.stitch, StitchType::Auto | StitchType::Satin) {
         let forced = job.stitch == StitchType::Satin;
-        if let Some(plan) = SatinPlan::new(&job.region, job.spacing, settings.pull, forced) {
+        let thin_runs = !forced && !job.is_lettering;
+        let plan = SatinPlan::new(&job.region, job.spacing, settings.pull, forced, thin_runs);
+        if let Some(plan) = plan {
             return sew_satin(needle, job, plan);
         }
     }
@@ -438,6 +442,28 @@ pub mod tests {
             blocks[0].stitches.iter().filter(|s| (420..600).contains(&s.x)).collect();
         let sides = |s: &&&Stitch| (s.y - 320).abs() >= 5;
         assert!(on_right_arm.iter().filter(sides).count() * 2 > on_right_arm.len());
+    }
+
+    #[test]
+    fn thin_lines_are_running_stitches_unless_satin_is_chosen() {
+        let labels: Vec<i8> = (0..200 * 100)
+            .map(|i| {
+                if (49..52).contains(&(i / 200)) && (20..180).contains(&(i % 200)) {
+                    0
+                } else {
+                    -1
+                }
+            })
+            .collect();
+        let mut settings = settings(1);
+        let height = |settings: &Settings| {
+            let blocks = sew(&labels, 200, settings);
+            let ys = || blocks[0].stitches.iter().map(|s| s.y);
+            ys().max().unwrap() - ys().min().unwrap()
+        };
+        assert!(height(&settings) <= 5);
+        settings.colors[0].stitch = 2;
+        assert!(height(&settings) >= 8);
     }
 
     #[test]

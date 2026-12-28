@@ -38,6 +38,7 @@ export function showColors() {
   const showsBorder = !app.viewing && $('borderShape').value && hoopCount() === 1;
   const ids = [...app.design.order, ...(showsBorder ? [BORDER] : [])];
   $('colors').replaceChildren(...ids.map(colorRow));
+  showMergeChoices();
   showBrushColors();
 }
 
@@ -155,17 +156,37 @@ function colorOptions(id) {
       change(id, { texture: Number(value) }),
     ),
   );
-  if (id !== LETTERING && app.design.order.length > 1) {
-    const others = pictureColors()
-      .filter((other) => other !== id)
-      .map((other) => [other, colorOf(other).name]);
-    options.append(
-      dropdown('Merge into', [['', 'Keep separate'], ...others], '', (target) => {
-        if (target !== '') merge(id, Number(target));
-      }),
-    );
-  }
   return options;
+}
+
+// ---- merging two colors ----
+
+const colorChoices = (ids) =>
+  ids.map((id) => make('option', { value: id, textContent: colorOf(id).name }));
+
+function showMergeChoices() {
+  const ids = pictureColors();
+  $('mergeColors').hidden = app.viewing || ids.length < 2;
+  if ($('mergeColors').hidden) return;
+  const before = Number($('mergeFrom').value);
+  $('mergeFrom').replaceChildren(...colorChoices(ids));
+  if (ids.includes(before)) $('mergeFrom').value = before;
+  showMergeTargets();
+}
+
+/** Every color except the one that goes away. */
+function showMergeTargets() {
+  const before = Number($('mergeInto').value);
+  const ids = pictureColors().filter((id) => id !== Number($('mergeFrom').value));
+  $('mergeInto').replaceChildren(...colorChoices(ids));
+  if (ids.includes(before)) $('mergeInto').value = before;
+}
+
+export function setUpMerging() {
+  $('mergeFrom').onchange = showMergeTargets;
+  $('merge').onclick = () => {
+    if (!app.busy) merge(Number($('mergeFrom').value), Number($('mergeInto').value));
+  };
 }
 
 function merge(from, into) {

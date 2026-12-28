@@ -56,7 +56,7 @@ pub fn quantize(
         Some(_) => labels,
         None => merge_blurry_colors(labels, width, paper, &centers),
     };
-    let mut labels = remove_slivers(labels, width, height, paper, &centers);
+    let mut labels = remove_slivers(labels, width, height, paper, background != BARE, &centers);
     if remove_background && background != BARE {
         clear_background(&mut labels, width, height, background);
         clear_paper_inside_drawing(&mut labels, width, background);
@@ -186,12 +186,13 @@ const EMPTY: i8 = -2;
 const SMALLEST: usize = 30;
 
 /// Drop specks and the blurry edges between colors, and let the neighbours grow into
-/// the hole. Drawn lines stay, and get thick enough to sew.
+/// the hole. Drawn lines stay.
 fn remove_slivers(
     labels: Vec<i8>,
     width: usize,
     height: usize,
     paper: i8,
+    is_real_paper: bool,
     centers: &[[f64; 3]],
 ) -> Vec<i8> {
     let block = |i: usize| {
@@ -221,7 +222,7 @@ fn remove_slivers(
             patch.pixels.iter().for_each(|&i| kept[i] = EMPTY);
         }
     }
-    keep_lines(&mut kept, &labels, width, paper, centers);
+    keep_lines(&mut kept, &labels, width, paper, is_real_paper, centers);
 
     let mut edge: Vec<usize> = (0..kept.len()).filter(|&i| kept[i] != EMPTY).collect();
     if edge.is_empty() {
@@ -336,7 +337,14 @@ fn join_faded_lines(
 }
 
 /// Put back the drawn lines among the pixels that are still empty.
-fn keep_lines(kept: &mut [i8], labels: &[i8], width: usize, paper: i8, centers: &[[f64; 3]]) {
+fn keep_lines(
+    kept: &mut [i8],
+    labels: &[i8],
+    width: usize,
+    paper: i8,
+    is_real_paper: bool,
+    centers: &[[f64; 3]],
+) {
     /// 3 mm. Shorter pieces are specks.
     const SHORTEST: usize = 15;
     /// 1 mm. Pieces that continue something thicker, such as the tip of a leaf, can be shorter.
@@ -374,8 +382,9 @@ fn keep_lines(kept: &mut [i8], labels: &[i8], width: usize, paper: i8, centers: 
             }
             next += 1;
         }
-        // gaps between lines are not lines themselves
-        if label == BARE || label == paper || is_blurry_edge(label, &beside, centers) {
+        // narrow gaps between lines stay open, but thin strips of a fill color can go
+        let is_gap = label == paper && is_real_paper;
+        if label == BARE || (label == paper && !is_gap) || is_blurry_edge(label, &beside, centers) {
             continue;
         }
         let span = |values: &dyn Fn(usize) -> usize| {
@@ -394,13 +403,20 @@ fn keep_lines(kept: &mut [i8], labels: &[i8], width: usize, paper: i8, centers: 
         }
     }
 
-    for (label, pixels) in lines {
-        for i in pixels {
-            // one pixel thicker, to the right and down
-            let right = usize::from(i % width + 1 < width);
-            for j in [i, i + right, i + width, i + width + right] {
-                if j < kept.len() && (j == i || kept[j] == EMPTY || kept[j] == paper) {
-                    kept[j] = label;
+    for (label, pixels) in &lines {
+        pixels.iter().for_each(|&i| kept[i] = *label);
+    }
+    // where a line only touches itself at a corner, fill the corner in
+    for (label, pixels) in lines.iter().filter(|(label, _)| *label != paper) {
+        for &i in pixels.iter().filter(|&&i| i + width < labels.len()) {
+            let x = i % width;
+            let sides = [(x > 0).then(|| i - 1), (x + 1 < width).then_some(i + 1)];
+            for side in sides.into_iter().flatten() {
+                let (below, corner) = (i + width, side + width);
+                if [kept[corner], kept[i]] == [*label; 2]
+                    && ![kept[side], kept[below]].contains(label)
+                {
+                    kept[below] = *label;
                 }
             }
         }
@@ -565,7 +581,7 @@ mod tests {
             assert_eq!(flat.colors.len(), 1, "{thickness}"); // no paper inside the ring
             let parts = patches(&flat.labels, size, |label| label != BARE);
             assert_eq!(parts.len(), 1, "{thickness}");
-            assert!(parts[0].pixels.len() > 600, "{thickness}");
+            assert!(parts[0].pixels.len() > 314, "{thickness}"); // once around
         }
     }
 

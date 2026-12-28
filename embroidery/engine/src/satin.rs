@@ -11,6 +11,9 @@ use crate::travel::route;
 /// The two needle positions across a stroke, one on each side.
 pub type Rung = [Point; 2];
 
+/// Width of the thread, 0.4 mm.
+const THREAD: f64 = 4.0;
+
 struct Junction {
     center: Point,
     strokes: Vec<usize>,
@@ -21,6 +24,10 @@ struct Stroke {
     to: usize,
     center_line: Vec<Point>,
     rungs: Vec<Rung>,
+    /// As drawn, in stitch units.
+    width: f64,
+    /// Too thin for satin: sewn as a running stitch, out and back.
+    is_thin: bool,
     sewn: bool,
 }
 
@@ -109,7 +116,16 @@ pub fn split_solid_spots(region: &Region) -> Option<Vec<Region>> {
 
 impl SatinPlan {
     /// `forced` skips the check for wide or round shapes. `pull` is added on both sides.
-    pub fn new(region: &Region, spacing: f64, pull: f64, forced: bool) -> Option<SatinPlan> {
+    /// With `thin_runs`, lines too thin for satin become running stitches.
+    pub fn new(
+        region: &Region,
+        spacing: f64,
+        pull: f64,
+        forced: bool,
+        thin_runs: bool,
+    ) -> Option<SatinPlan> {
+        /// Satin comes out about 0.4 mm wider than the drawing.
+        const THINNEST_SATIN: f64 = 9.0;
         let depth = depth_map(region);
         if !forced && !suits(region, &depth) {
             return None;
@@ -155,7 +171,17 @@ impl SatinPlan {
                 }
                 let center_line = resample(&line, spacing / 2.0);
                 let rungs = ruler.rungs(&center_line);
-                Stroke { from: edge.from, to: edge.to, center_line, rungs, sewn: false }
+                let width = ruler.typical_width(&center_line);
+                let is_thin = thin_runs && width < THINNEST_SATIN;
+                Stroke {
+                    from: edge.from,
+                    to: edge.to,
+                    center_line,
+                    rungs,
+                    width,
+                    is_thin,
+                    sewn: false,
+                }
             })
             .collect();
 
@@ -177,11 +203,12 @@ impl SatinPlan {
             return;
         }
         let mut layers = vec![0u16; region.mask.len()];
-        for stroke in &self.strokes {
+        for stroke in self.strokes.iter().filter(|stroke| !stroke.is_thin) {
             covered_pixels(region, &stroke.rungs).iter().for_each(|&i| layers[i] += 1);
         }
         let tuck = (TUCK / (spacing / 2.0)).round() as usize;
-        let mut order: Vec<usize> = (0..self.strokes.len()).collect();
+        let mut order: Vec<usize> =
+            (0..self.strokes.len()).filter(|&s| !self.strokes[s].is_thin).collect();
         order.sort_by_key(|&s| self.strokes[s].center_line.len());
 
         for s in order {
@@ -256,7 +283,8 @@ impl SatinPlan {
         (0..self.junctions.len()).min_by(|&a, &b| distance(a).total_cmp(&distance(b))).unwrap_or(0)
     }
 
-    /// Sew every stroke: a running stitch out along the center, satin on the way back.
+    /// Sew every stroke: a running stitch out along the center, satin on the way back
+    /// (or another running stitch if the stroke is thin).
     /// `prepare` sews whatever goes under the satin at a junction, when the needle first
     /// gets there.
     pub fn sew(
@@ -311,15 +339,21 @@ impl SatinPlan {
 
             let step = center_line.get(1).map_or(2.0, |p| p.distance(center_line[0]).max(0.1));
             let every = (RUNNING_STITCH / step).round().max(1.0) as usize;
+            // on thin lines, out and back run side by side to match the drawn width
+            let is_thin = self.strokes[s].is_thin;
+            let aside =
+                if is_thin { ((self.strokes[s].width - THREAD) / 2.0).max(0.0) } else { 0.0 };
             needle.run(center_line[0], 60.0);
-            for &p in center_line.iter().step_by(every) {
-                needle.stitch(p);
-            }
-            needle.stitch(center_line[center_line.len() - 1]);
+            run_beside(needle, &center_line, every, aside);
 
             let far_end = if forward { self.strokes[s].to } else { self.strokes[s].from };
             self.sew_from(far_end, needle, prepare);
 
+            if is_thin {
+                center_line.reverse();
+                run_beside(needle, &center_line, every, aside);
+                continue;
+            }
             for (i, rung) in rungs.iter().rev().enumerate() {
                 let to = rung[i % 2];
                 if to.distance(needle.position()) > LONGEST_SATIN {
@@ -330,6 +364,16 @@ impl SatinPlan {
             }
         }
     }
+}
+
+/// Running stitch to the end of a line, a little to one side of it. The ends stay on it.
+fn run_beside(needle: &mut Needle, line: &[Point], every: usize, aside: f64) {
+    let last = line.len() - 1;
+    for i in (every..last).step_by(every) {
+        let along = line[(i + every).min(last)] - line[i - every];
+        needle.stitch(line[i] + along.unit().perpendicular() * aside);
+    }
+    needle.stitch(line[last]);
 }
 
 /// Measures how far a stroke reaches on both sides of its center line.
@@ -369,6 +413,28 @@ impl Ruler<'_> {
             distance += STEP;
         }
         distance
+    }
+
+    /// The median width along a stroke, as drawn.
+    fn typical_width(&self, center_line: &[Point]) -> f64 {
+        const LIMIT: f64 = 100.0;
+        /// `reach` goes about this much too far.
+        const OVERSHOOT: f64 = 0.35;
+        let last = center_line.len() - 1;
+        let ahead = (7.0 / (self.spacing / 2.0)).round().max(1.0) as usize;
+        let mut widths: Vec<f64> = (0..=last)
+            .map(|i| {
+                let along =
+                    center_line[(i + ahead).min(last)] - center_line[i.saturating_sub(ahead)];
+                let across = along.unit().perpendicular();
+                [across, across * -1.0]
+                    .map(|side| self.reach(center_line[i], side, LIMIT) - OVERSHOOT)
+                    .iter()
+                    .sum()
+            })
+            .collect();
+        widths.sort_by(f64::total_cmp);
+        widths[widths.len() / 2]
     }
 
     fn rungs(&self, center_line: &[Point]) -> Vec<Rung> {

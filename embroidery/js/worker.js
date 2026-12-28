@@ -1,6 +1,7 @@
-import load, { digitize, quantize } from '../engine-wasm/stitch_engine.js';
+import { digitize, quantize } from '../engine-wasm/stitch_engine.js';
+import { loadEngine } from './load-engine.js';
 
-const loaded = load();
+const loaded = loadEngine();
 
 const tasks = {
   quantize(image, colorCount, removeBackground) {

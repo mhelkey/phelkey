@@ -40,6 +40,7 @@ export async function openFile(file) {
   app.viewing = false;
   forgetHistory();
   resetZoom();
+  $('borderShape').value = ''; // a patch border is a choice for each picture
   applyHoopLayout();
   showMode();
 
@@ -47,7 +48,7 @@ export async function openFile(file) {
   $('moveX').value = $('moveY').value = 0;
   usePictureWidthLimit();
   setTool('select');
-  requestBorderFit();
+  requestBorderFit(false);
   build(true);
 }
 

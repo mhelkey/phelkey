@@ -6,6 +6,7 @@ import { paint, view, workPoint } from './canvas.js';
 import { DENSITIES, DIRECTIONS, pictureColors, STITCHES } from './colors.js';
 import { pictureOffset } from './compose.js';
 import { rememberChange } from './history.js';
+import { isDragging } from './pointer.js';
 import { app, BARE, colorOf, isEmpty } from './state.js';
 
 /** Select the shape under the pointer, or nothing. */
@@ -40,6 +41,24 @@ function shapeAt(start) {
     }
   }
   return { pixels, mask, color };
+}
+
+function deleteSelection() {
+  const { pixels } = app.selection;
+  rememberChange();
+  app.selection = null;
+  for (const i of pixels) app.design.labels[i] = BARE;
+  build();
+}
+
+export function setUpDeleteKey() {
+  addEventListener('keydown', (event) => {
+    if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target.type === 'text') return;
+    if (!app.selection || app.viewing || isDragging()) return;
+    event.preventDefault();
+    deleteSelection();
+  });
 }
 
 export function showSelection() {
@@ -83,11 +102,8 @@ export function showSelection() {
       setAll(design.densities, Number(value)),
     ),
   );
-  const remove = make('button', { textContent: 'Delete shape' });
-  remove.onclick = () => {
-    app.selection = null;
-    setAll(design.labels, BARE);
-  };
+  const remove = make('button', { textContent: 'Delete shape', title: 'Delete key' });
+  remove.onclick = deleteSelection;
   const area = ((pixels.length * 0.04) / 100).toFixed(1); // a pixel is 0.04 mm²
   const title = make('strong', { textContent: `${colorOf(color).name} shape, ${area} cm²` });
   panel.append(title, options, remove);

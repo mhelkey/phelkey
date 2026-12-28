@@ -1,0 +1,282 @@
+{
+ "cartoon": {
+  "60": {
+   "missing": 0,
+   "extra": 2.5,
+   "weight": 1.05,
+   "uneven": 0.3,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 4778,
+   "jumps": 4,
+   "colors": 4
+  },
+  "90": {
+   "missing": 0,
+   "extra": 2.7,
+   "weight": 1.05,
+   "uneven": 0.71,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 9723,
+   "jumps": 4,
+   "colors": 4
+  },
+  "126": {
+   "missing": 0,
+   "extra": 2.7,
+   "weight": 1.04,
+   "uneven": 0.68,
+   "denseSpots": 1,
+   "mostLayers": 4,
+   "stitches": 17261,
+   "jumps": 4,
+   "colors": 4
+  }
+ },
+ "clear-lines": {
+  "60": {
+   "missing": 0,
+   "extra": 0,
+   "weight": 1.28,
+   "uneven": 0.11,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 284,
+   "jumps": 1,
+   "colors": 1
+  },
+  "90": {
+   "missing": 0,
+   "extra": 0,
+   "weight": 1.03,
+   "uneven": 0.06,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 417,
+   "jumps": 1,
+   "colors": 1
+  },
+  "126": {
+   "missing": 0,
+   "extra": 0,
+   "weight": 0.99,
+   "uneven": 0.05,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 579,
+   "jumps": 1,
+   "colors": 1
+  }
+ },
+ "dark-badge": {
+  "60": {
+   "missing": 0,
+   "extra": 81.5,
+   "weight": 7.04,
+   "uneven": 4.71,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 4395,
+   "jumps": 1,
+   "colors": 3
+  },
+  "90": {
+   "missing": 0,
+   "extra": 83.2,
+   "weight": 7.02,
+   "uneven": 4.19,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 8771,
+   "jumps": 1,
+   "colors": 3
+  },
+  "126": {
+   "missing": 0,
+   "extra": 83,
+   "weight": 6.85,
+   "uneven": 3.6,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 17138,
+   "jumps": 1,
+   "colors": 3
+  }
+ },
+ "flowers": {
+  "60": {
+   "missing": 0.8,
+   "extra": 0.8,
+   "weight": 1.25,
+   "uneven": 0.25,
+   "denseSpots": 9,
+   "mostLayers": 5.6,
+   "stitches": 2023,
+   "jumps": 0,
+   "colors": 1
+  },
+  "90": {
+   "missing": 0.6,
+   "extra": 0.4,
+   "weight": 0.98,
+   "uneven": 0.16,
+   "denseSpots": 15,
+   "mostLayers": 7.2,
+   "stitches": 3106,
+   "jumps": 0,
+   "colors": 1
+  },
+  "126": {
+   "missing": 0.6,
+   "extra": 0.2,
+   "weight": 0.9,
+   "uneven": 0.13,
+   "denseSpots": 1,
+   "mostLayers": 4,
+   "stitches": 4645,
+   "jumps": 32,
+   "colors": 1
+  }
+ },
+ "pencil": {
+  "60": {
+   "missing": 0.1,
+   "extra": 0,
+   "weight": 1.39,
+   "uneven": 0.14,
+   "denseSpots": 2,
+   "mostLayers": 4.1,
+   "stitches": 530,
+   "jumps": 0,
+   "colors": 1
+  },
+  "90": {
+   "missing": 0,
+   "extra": 0,
+   "weight": 1.05,
+   "uneven": 0.09,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 773,
+   "jumps": 0,
+   "colors": 1
+  },
+  "126": {
+   "missing": 0,
+   "extra": 0,
+   "weight": 0.97,
+   "uneven": 0.19,
+   "denseSpots": 1,
+   "mostLayers": 4.1,
+   "stitches": 1068,
+   "jumps": 0,
+   "colors": 1
+  }
+ },
+ "soft-photo": {
+  "60": {
+   "missing": 17.4,
+   "extra": 67.3,
+   "weight": 2.56,
+   "uneven": 3.66,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 4297,
+   "jumps": 2,
+   "colors": 4
+  },
+  "90": {
+   "missing": 0.2,
+   "extra": 63.8,
+   "weight": 2.85,
+   "uneven": 1.9,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 10994,
+   "jumps": 4,
+   "colors": 5
+  },
+  "126": {
+   "missing": 0.5,
+   "extra": 63.9,
+   "weight": 2.83,
+   "uneven": 2.42,
+   "denseSpots": 3,
+   "mostLayers": 4.7,
+   "stitches": 20076,
+   "jumps": 9,
+   "colors": 5
+  }
+ },
+ "team-logo": {
+  "60": {
+   "missing": 0,
+   "extra": 0.3,
+   "weight": 1.05,
+   "uneven": 0.13,
+   "denseSpots": 5,
+   "mostLayers": 4.2,
+   "stitches": 7970,
+   "jumps": 15,
+   "colors": 3
+  },
+  "90": {
+   "missing": 0,
+   "extra": 0.2,
+   "weight": 1.03,
+   "uneven": 0.16,
+   "denseSpots": 10,
+   "mostLayers": 4.6,
+   "stitches": 13242,
+   "jumps": 15,
+   "colors": 3
+  },
+  "126": {
+   "missing": 0,
+   "extra": 0.1,
+   "weight": 1.02,
+   "uneven": 0.16,
+   "denseSpots": 5,
+   "mostLayers": 4.4,
+   "stitches": 21887,
+   "jumps": 15,
+   "colors": 3
+  }
+ },
+ "two-inks": {
+  "60": {
+   "missing": 0,
+   "extra": 0.1,
+   "weight": 1.18,
+   "uneven": 0.09,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 826,
+   "jumps": 6,
+   "colors": 2
+  },
+  "90": {
+   "missing": 0,
+   "extra": 0.2,
+   "weight": 0.99,
+   "uneven": 0.09,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 1245,
+   "jumps": 5,
+   "colors": 2
+  },
+  "126": {
+   "missing": 0,
+   "extra": 0.1,
+   "weight": 0.94,
+   "uneven": 0.08,
+   "denseSpots": 0,
+   "mostLayers": 0,
+   "stitches": 1687,
+   "jumps": 5,
+   "colors": 2
+  }
+ }
+}

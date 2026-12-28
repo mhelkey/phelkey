@@ -196,6 +196,14 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); }
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
+#mergeColors:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+  margin-top: 12px;
+}
+#mergeColors select { width: 100%; }
 #colors .wide { grid-column: 1 / -1; }
 #colors button { width: 44px; padding: 0; }
 #colors .name { width: auto; border: 0; display: block; text-align: left; font-weight: 400; }
